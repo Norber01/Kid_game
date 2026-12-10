@@ -2,6 +2,7 @@
  * What schools and families pay. This is the ONE place prices live:
  * change a number here and the billing page, checkout and seat limits follow.
  * Amounts are in pesewas (GHS x 100), which is what Paystack expects.
+ * One payment covers one school term (4 months).
  */
 export type AccountKind = 'school' | 'family';
 
