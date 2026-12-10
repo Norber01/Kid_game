@@ -109,7 +109,7 @@ function Billing() {
                 <div className="font-display text-2xl font-extrabold">{p.name}</div>
                 <div className="mt-1 text-3xl font-extrabold text-tomato">
                   {formatMoney(p.pricePesewas)}
-                  <span className="text-base font-bold text-muted"> / {p.months} months</span>
+                  <span className="text-base font-bold text-muted"> / term ({p.months} months)</span>
                 </div>
                 <p className="mt-2 flex-1 text-sm text-muted">{p.blurb}</p>
                 <ul className="mt-2 space-y-1 text-sm">
