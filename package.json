@@ -1,14 +1,15 @@
 {
   "name": "funpath",
   "private": true,
-  "description": "FuNPath — Learn. Play. Create. Share. Build.",
+  "description": "FuNPath \u2014 Learn. Play. Create. Share. Build.",
   "packageManager": "pnpm@10.28.0",
   "scripts": {
     "build": "pnpm -r --filter '@funpath/*' build && pnpm --filter web build",
     "dev": "pnpm --filter web dev",
     "test": "pnpm -r --filter '@funpath/*' test",
     "typecheck": "pnpm -r typecheck",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-funpath \"pnpm --filter rules-tests test\""
+    "test:rules": "firebase emulators:exec --only firestore --project demo-funpath \"pnpm --filter rules-tests test\"",
+    "test:e2e": "bash scripts/e2e.sh"
   },
   "devDependencies": {
     "firebase-tools": "^15.39.0",

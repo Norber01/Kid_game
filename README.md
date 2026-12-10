@@ -61,6 +61,7 @@ Ground rules from the architecture plan:
 pnpm dev            # web app on :3000 (demo mode by default)
 pnpm test           # unit tests: engine, shared, server logic, media worker
 pnpm test:rules     # Firestore rules tests (needs Java 21+, starts the emulator)
+pnpm test:e2e       # whole journey in real Firebase mode on the emulators (school → teacher → learner)
 pnpm typecheck      # every package
 pnpm build          # static site into apps/web/out
 pnpm --filter functions build   # bundle Cloud Functions into functions/lib

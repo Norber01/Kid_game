@@ -68,8 +68,8 @@ export const CreateMemberInput = z.object({
   centreIds: z.array(id).max(20),
   displayName: name,
   /** Username for teacher-created learner accounts (no email needed). */
-  username: z.string().trim().toLowerCase().regex(/^[a-z0-9._]{3,24}$/).optional(),
-  email: z.string().email().optional(),
+  username: z.string().trim().toLowerCase().regex(/^[a-z0-9._]{3,24}$/).nullish().transform((v) => v ?? undefined),
+  email: z.string().email().nullish().transform((v) => v ?? undefined),
   learner: z
     .object({
       legalName: name,
@@ -78,7 +78,7 @@ export const CreateMemberInput = z.object({
       guardianContact: z.string().trim().max(120),
       consentRecorded: z.boolean(),
     })
-    .optional(),
+    .nullish().transform((v) => v ?? undefined),
 });
 
 export const CreateClassInput = z.object({

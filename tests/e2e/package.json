@@ -1,0 +1,11 @@
+{
+  "name": "e2e-tests",
+  "private": true,
+  "description": "Whole-journey test of the real Firebase mode against the local emulators.",
+  "scripts": {
+    "test": "node flow.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

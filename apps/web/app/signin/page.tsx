@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { homeFor } from '@/components/shell';
 import { Button, Card, ErrorNote, Field, inputCls, Logo } from '@/components/ui';
+import { getBackend } from '@/lib/backend';
 import { useSession } from '@/lib/session';
 import { DEMO_PASSWORD } from '@/lib/demo-seed';
 
@@ -19,20 +20,22 @@ export default function SignIn() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const go = () => {
-    const u = backend?.currentUser();
+  const go = (b = backend) => {
+    const u = b?.currentUser();
     router.push(u?.claims ? homeFor(u.claims.role) : '/signup/');
   };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!backend) return;
     setBusy(true);
     setError(null);
     try {
+      // On a slow phone the sign-in code may still be loading: wait for it instead of ignoring the tap.
+      const backend = await getBackend();
+      await backend.ready();
       if (tab === 'learner') await backend.signInLearner(org, username, password);
       else await backend.signInStaff(email, password);
-      go();
+      go(backend);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -94,7 +97,7 @@ export default function SignIn() {
             {user ? (
               <p className="mt-2 text-sm text-muted">
                 Signed in as {user.displayName}.{' '}
-                <button className="font-bold underline" onClick={go}>
+                <button className="font-bold underline" onClick={() => go()}>
                   Continue
                 </button>
               </p>

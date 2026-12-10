@@ -111,7 +111,7 @@ async function mirrorResult(ctx: Ctx, orgId: string, attemptId: string, a: Attem
 
 export async function completeLesson(ctx: Ctx, input: unknown) {
   const data = parse(
-    z.object({ orgId: z.string(), lessonId: z.string(), classId: z.string().optional(), checkAnswers: z.record(z.string(), z.string()) }),
+    z.object({ orgId: z.string(), lessonId: z.string(), classId: z.string().nullish().transform((v) => v ?? undefined), checkAnswers: z.record(z.string(), z.string()) }),
     input,
   );
   const me = requireMember(ctx, data.orgId, ['student']);
@@ -152,7 +152,7 @@ async function loadQuiz(ctx: Ctx, orgId: string, quizId: string): Promise<Quiz> 
 
 /** Start the clock on the server; the client's own clock is never trusted. */
 export async function startQuiz(ctx: Ctx, input: unknown) {
-  const data = parse(z.object({ orgId: z.string(), quizId: z.string(), classId: z.string().optional() }), input);
+  const data = parse(z.object({ orgId: z.string(), quizId: z.string(), classId: z.string().nullish().transform((v) => v ?? undefined) }), input);
   const me = requireMember(ctx, data.orgId, ['student']);
   const classIds = await requireEnrolled(ctx, data.orgId, data.classId, me.uid);
   const quiz = await loadQuiz(ctx, data.orgId, data.quizId);
@@ -215,7 +215,7 @@ export async function submitQuiz(ctx: Ctx, input: unknown) {
 
 export async function startGame(ctx: Ctx, input: unknown) {
   const data = parse(
-    z.object({ orgId: z.string(), gameId: z.enum(['math-race', 'typing-ninja', 'word-hunter']), level: z.number().int().min(1).max(10), classId: z.string().optional() }),
+    z.object({ orgId: z.string(), gameId: z.enum(['math-race', 'typing-ninja', 'word-hunter']), level: z.number().int().min(1).max(10), classId: z.string().nullish().transform((v) => v ?? undefined) }),
     input,
   );
   const me = requireMember(ctx, data.orgId, ['student']);
