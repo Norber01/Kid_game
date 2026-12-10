@@ -1,0 +1,19 @@
+# Cloudflare Pages headers for the FuNPath web app.
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+# Local copy of the game sandbox (only used when NEXT_PUBLIC_SANDBOX_ORIGIN is empty).
+# The app frames it, so it must allow framing by this site.
+/sandbox/*
+  ! X-Frame-Options
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-ancestors 'self'
+
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/sw.js
+  Cache-Control: no-cache

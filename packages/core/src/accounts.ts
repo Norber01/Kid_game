@@ -166,5 +166,8 @@ export async function createMember(ctx: Ctx, input: unknown) {
 
   await ctx.auth.setClaims(uid, { orgId: data.orgId, role: data.role, centreIds: data.centreIds });
   await audit(ctx, data.orgId, `member.create.${data.role}`, paths.member(data.orgId, uid));
-  return { uid, username: data.username ?? null, starterPassword: password };
+  // Learners get a simple starter password for the teacher to hand over. Staff never get
+  // a known password: they set their own from a one-time link the admin passes on.
+  const setupLink = data.role === 'student' ? null : ((await ctx.auth.setupLink?.(data.email!)) ?? null);
+  return { uid, username: data.username ?? null, starterPassword: data.role === 'student' ? password : null, setupLink };
 }

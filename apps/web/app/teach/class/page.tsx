@@ -200,7 +200,7 @@ function AddLearner({ c }: { c: Ctx }) {
     }, setError);
     setBusy(false);
     if (r) {
-      setMade({ username: r.username ?? f.username, password: r.starterPassword, name: f.displayName });
+      setMade({ username: r.username ?? f.username, password: r.starterPassword ?? '', name: f.displayName });
       setF({ displayName: '', legalName: '', username: '', birthYear: 2014, guardian: '', consent: false });
     }
   };

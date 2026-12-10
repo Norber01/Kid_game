@@ -61,11 +61,14 @@ const firestoreStore: Store = {
 const authAdmin: AuthAdmin = {
   async createUser(user) {
     const rec = await auth.createUser({ displayName: user.displayName, email: user.email, password: user.password });
-    if (!user.username) {
-      // Staff set their own password from the emailed link.
-      await auth.generatePasswordResetLink(user.email!).catch((e) => logger.warn('reset link failed', e));
-    }
     return rec.uid;
+  },
+  async setupLink(email) {
+    // Firebase makes the link but does not email it; the admin who added the person passes it on.
+    return auth.generatePasswordResetLink(email).catch((e) => {
+      logger.warn('setup link failed', e);
+      return null;
+    });
   },
   async setClaims(uid, claims) {
     await auth.setCustomUserClaims(uid, claims);

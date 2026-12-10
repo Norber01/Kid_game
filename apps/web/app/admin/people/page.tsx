@@ -101,6 +101,7 @@ function AddStaff({ onDone }: { onDone: (m: string) => void }) {
   const [centreIds, setCentreIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [link, setLink] = useState<{ name: string; url: string } | null>(null);
   if (!s || !backend) return null;
   const chosen = centreIds.length ? centreIds : centres[0] ? [centres[0].id] : [];
 
@@ -109,13 +110,27 @@ function AddStaff({ onDone }: { onDone: (m: string) => void }) {
     setError(null);
     const r = await attempt(() => backend.call('createMember', { orgId: s.orgId, role, centreIds: chosen, displayName: name, email }), setError);
     setBusy(false);
-    if (r)
-      onDone(
-        backend.mode === 'demo'
-          ? `${name} added. In the live app they get an email to set their password.`
-          : `${name} added. They will get an email to set their password.`,
-      );
+    if (!r) return;
+    if (r.setupLink) setLink({ name, url: r.setupLink });
+    else onDone(backend.mode === 'demo' ? `${name} added. In the live app you get a link for them to set their password.` : `${name} added.`);
   };
+
+  if (link)
+    return (
+      <Card tone="leaf" className="animate-pop mb-6">
+        <h2 className="text-xl font-bold">✅ {link.name} is added</h2>
+        <p className="mt-1 text-sm">
+          Send them this one-time link (WhatsApp or email) so they can choose their own password. Nobody else, including you, ever knows it.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <input readOnly className={`${inputCls} flex-1 font-mono text-xs`} value={link.url} onFocus={(e) => e.target.select()} />
+          <Button tone="white" onClick={() => navigator.clipboard?.writeText(link.url)}>
+            📋 Copy
+          </Button>
+          <Button onClick={() => onDone(`${link.name} added`)}>Done</Button>
+        </div>
+      </Card>
+    );
 
   return (
     <Card tone="sun" className="animate-pop mb-6">

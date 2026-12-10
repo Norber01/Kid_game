@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, collection, addDoc } from 'firebase/firestore';
+import { doc, getDoc, getDocs, query, where, setDoc, updateDoc, collection, addDoc } from 'firebase/firestore';
 
 let env: RulesTestEnvironment;
 
@@ -48,6 +48,8 @@ beforeEach(async () => {
     await setDoc(doc(db, `orgs/${A}/bizChallenges/b1`), { classId: 'k1', leaderboard: [] });
     await setDoc(doc(db, `orgs/${A}/bizChallenges/b1/ventures/kofi`), { uid: 'kofi', state: { cash: 10000 } });
     await setDoc(doc(db, `orgs/${A}/bizChallenges/b1/ventures/ama`), { uid: 'ama', state: { cash: 10000 } });
+    await setDoc(doc(db, `orgs/${A}/classes/k1/results/t1`), { uid: 'kofi', kind: 'quiz', percent: 60 });
+    await setDoc(doc(db, `orgs/${A}/projects/p1`), { ownerUid: 'kofi', classId: 'k1', status: 'submitted', title: 'Site' });
     await setDoc(doc(db, 'joinCodes/ABC234'), { orgId: A, classId: 'k1' });
     await setDoc(doc(db, 'gallery/g1'), { orgId: A, scope: 'org', hidden: false, title: 'Mango Catcher' });
     await setDoc(doc(db, 'gallery/g2'), { orgId: A, scope: 'org', hidden: true, title: 'Taken down' });
@@ -124,5 +126,18 @@ describe('gallery and reports', () => {
   it('anyone signed in can file a report as themselves', async () => {
     await assertSucceeds(setDoc(doc(as('ama'), 'reports/r1'), { itemId: 'g1', orgId: A, reason: 'unkind', by: 'ama', at: 1, status: 'open' }));
     await assertFails(setDoc(doc(as('ama'), 'reports/r2'), { itemId: 'g1', orgId: A, reason: 'unkind', by: 'kofi', at: 1, status: 'open' }));
+  });
+});
+
+describe('teacher reports (list queries, as the dashboards run them)', () => {
+  it("lets a class's teacher list its results and review queue", async () => {
+    const db = as('teacherA');
+    await assertSucceeds(getDocs(collection(db, `orgs/${A}/classes/k1/results`)));
+    await assertSucceeds(getDocs(query(collection(db, `orgs/${A}/projects`), where('classId', '==', 'k1'))));
+  });
+  it('refuses other teachers and learners', async () => {
+    await assertFails(getDocs(collection(as('otherTeacherA'), `orgs/${A}/classes/k1/results`)));
+    await assertFails(getDocs(collection(as('kofi'), `orgs/${A}/classes/k1/results`)));
+    await assertFails(getDocs(query(collection(as('otherTeacherA'), `orgs/${A}/projects`), where('classId', '==', 'k1'))));
   });
 });

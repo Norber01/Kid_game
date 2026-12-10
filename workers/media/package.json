@@ -1,0 +1,15 @@
+{
+  "name": "@funpath/media-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "deploy": "npx wrangler@4 deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20251201.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}

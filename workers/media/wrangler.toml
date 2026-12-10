@@ -1,0 +1,22 @@
+# FuNPath media Worker: signed, short-lived links to files in R2.
+# Deploy: cd workers/media && npx wrangler@4 deploy
+name = "funpath-media"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Firebase project id whose ID tokens are accepted.
+FIREBASE_PROJECT_ID = "funpath-dev"
+# Comma-separated web origins allowed to call /sign.
+ALLOWED_ORIGINS = "http://localhost:3000,https://funpath-dev.pages.dev"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "funpath-media-dev"
+
+# Secret, set with: npx wrangler@4 secret put SIGNING_KEY   (any long random string)
+
+[env.prod]
+name = "funpath-media-prod"
+vars = { FIREBASE_PROJECT_ID = "funpath-prod", ALLOWED_ORIGINS = "https://funpath.org,https://www.funpath.org" }
+r2_buckets = [{ binding = "MEDIA", bucket_name = "funpath-media-prod" }]

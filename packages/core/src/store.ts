@@ -32,6 +32,8 @@ export interface NewAuthUser {
 export interface AuthAdmin {
   createUser(user: NewAuthUser): Promise<string>;
   setClaims(uid: string, claims: FunpathClaims): Promise<void>;
+  /** A one-time link a new staff member uses to set their own password (null where not supported). */
+  setupLink?(email: string): Promise<string | null>;
   /** Revoke refresh tokens, e.g. when a role changes. */
   revokeSessions(uid: string): Promise<void>;
 }
