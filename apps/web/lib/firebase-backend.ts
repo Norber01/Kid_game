@@ -10,6 +10,7 @@ import {
   createUserWithEmailAndPassword,
   getAuth,
   onIdTokenChanged,
+  sendEmailVerification,
   signInWithEmailAndPassword,
   signOut,
   updateProfile,
@@ -120,6 +121,17 @@ export async function createFirebaseBackend(): Promise<Backend> {
     async signOut() {
       await signOut(auth);
     },
+    async verifyEmail() {
+      const u = auth.currentUser;
+      if (!u) return 'signed-out';
+      await u.reload();
+      if (u.emailVerified) {
+        await u.getIdToken(true);
+        return 'verified';
+      }
+      await wrap(sendEmailVerification(u));
+      return 'sent';
+    },
     async refreshClaims() {
       if (auth.currentUser) {
         await auth.currentUser.getIdToken(true);
@@ -130,7 +142,7 @@ export async function createFirebaseBackend(): Promise<Backend> {
     async call(name: HandlerName, input: unknown) {
       // Firebase sends undefined fields as null; drop them so optional fields stay optional.
       const res = await wrap(httpsCallable(fns, name)(input === undefined ? {} : JSON.parse(JSON.stringify(input))));
-      if (name === 'signupOrg' || name === 'joinClass') await auth.currentUser?.getIdToken(true);
+      if (name === 'signupOrg' || name === 'joinClass' || name === 'claimPlatformAdmin') await auth.currentUser?.getIdToken(true);
       changeListeners.forEach((cb) => cb());
       return res.data as never;
     },

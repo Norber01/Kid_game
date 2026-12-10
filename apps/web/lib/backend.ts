@@ -33,6 +33,8 @@ export interface Backend {
   list<T>(collectionPath: string, where?: Where[]): Promise<Doc<T>[]>;
   /** Fires after data may have changed, so screens can re-read. */
   onChange(cb: () => void): () => void;
+  /** Live only: send (or confirm) an email verification. */
+  verifyEmail?(): Promise<'sent' | 'verified' | 'signed-out'>;
   /** Demo only. */
   personas?(): Persona[];
   signInAs?(uid: string): Promise<void>;

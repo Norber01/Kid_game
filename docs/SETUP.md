@@ -72,6 +72,7 @@ Result: Claude opens a pull request and turns on auto-merge. GitHub merges it **
      - **Cloud Scheduler Admin**
      - **Artifact Registry Administrator**
      - **Service Usage Admin**
+     - **Secret Manager Admin** (holds the Paystack key)
    - **Done**. Click the new account → **Keys → Add key → Create new key → JSON → Create**. A file downloads.
 8. Back in GitHub **Settings → Environments → dev**:
    - **Secret**: `FIREBASE_SERVICE_ACCOUNT` = open the JSON file with Notepad/TextEdit, select all, and paste the whole thing. Then **delete the file** from your Downloads and empty the bin.
@@ -84,16 +85,33 @@ Result: Claude opens a pull request and turns on auto-merge. GitHub merges it **
      | `FIREBASE_APP_ID` | appId from step 5 |
      | `RECAPTCHA_SITE_KEY` | Site key from step 6 |
      | `FUNPATH_MODE` | `firebase` |
+     | `PLATFORM_ADMIN_EMAILS` | your own email (comma-separate several), for the FuNPath staff page |
 9. **Actions → Deploy → Run workflow → dev**. The first run takes about 10 minutes (Google turns on its services). The summary at the bottom of the run shows ✅ for each part.
 10. Firebase **App Check → APIs → Cloud Functions → Enforce**.
 
 ### Test it
 
-1. Open **funpath-dev.pages.dev** → **Set it up in two minutes** → create your organisation.
+1. Open **funpath-dev.pages.dev** → **Sign in → School / Parent → Open an account** → create a school. You land on **Plan & billing**: the school is locked until it pays.
+   - Without Paystack (Part C2), open it yourself: sign in with your `PLATFORM_ADMIN_EMAILS` email (sign up first if needed, using **FuNPath staff** at the bottom of the sign-up page), go to **/platform/** → **Confirm my email** → click the link in the email → **Claim staff access** → **Open by hand** next to the school.
 2. **People → Add staff** (yourself as a teacher, with a second email) → open the one-time link in a private window → set a password.
-3. As the teacher: create a class → **Add learner** → write down the school code, username and password.
+3. As the teacher: create a class → **Add learner** → write down the school code, username and secret word.
 4. As the learner: do a lesson, a quiz and a game. XP should go up.
 5. As the teacher: **Business World → Start challenge**. Have the learner decide week 1, then **Close week**.
+
+## Part C2: take payments with Paystack (30 min + Paystack's checks)
+
+Paystack takes Mobile Money (MTN, Telecel, AirtelTigo), cards and bank transfers in Ghana.
+
+1. **paystack.com → Create account** (choose Ghana). Fill in the business details; Paystack checks them before you can take real money (a few days).
+2. While you wait, use **test mode**: **Settings → API Keys & Webhooks** → copy the **Test Secret Key** (`sk_test_...`).
+3. GitHub **Settings → Environments → dev → Add secret**: `PAYSTACK_SECRET_KEY` = that key. **Never paste it into a chat or a file.**
+4. On the same Paystack page, set **Test Webhook URL** to
+   `https://europe-west1-funpath-dev.cloudfunctions.net/paystackWebhook`
+   (this opens a school even if the payer closes the tab before coming back).
+5. **Actions → Deploy → Run workflow → dev**. Now **Pay** on the billing page opens Paystack. In test mode, use Paystack's test card or test Mobile Money number shown on the checkout.
+6. When Paystack approves you, do the same in the `prod` environment with the **Live Secret Key** (`sk_live_...`) and the **Live Webhook URL** (`funpath-prod` in the address).
+
+Prices are in one file: `packages/shared/src/plans.ts`. Tell Claude your prices and they will be changed for you.
 
 ## Part D: the real site (`prod`), when the pilot starts
 

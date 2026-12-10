@@ -14,8 +14,15 @@ import { audit, newId, parse, requireAuth, requireMember } from './guards';
 import { CoreError, learnerEmail, type Ctx } from './store';
 import type { CentreDoc, ClassDoc, EnrolmentDoc, LearnerProfileDoc, MemberDoc, OrgDoc, ProgressDoc, UserDoc } from './types';
 
+/** A short, readable code from whole words of the name: "Hilltop Academy" -> "hilltop-academy". */
 function slugify(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 14).replace(/^-+|-+$/g, '') || 'org';
+  const words = name.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w && w !== 'the');
+  let out = '';
+  for (const w of words) {
+    if ((out ? out.length + 1 : 0) + w.length > 16) break;
+    out = out ? `${out}-${w}` : w;
+  }
+  return out || words[0]?.slice(0, 16) || 'org';
 }
 
 export function emptyProgress(uid: string, displayName: string, centreIds: string[], now: number): ProgressDoc {

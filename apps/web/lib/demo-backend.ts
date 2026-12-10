@@ -12,12 +12,13 @@ import {
   type Ctx,
   type HandlerName,
   type MemoryUser,
+  testGateway,
 } from '@funpath/core';
 import { createRng } from '@funpath/sim';
 import { BackendError, type Backend, type Persona, type SessionUser } from './backend';
-import { seedDemoWorld } from './demo-seed';
+import { DEMO_STAFF_EMAIL, seedDemoWorld } from './demo-seed';
 
-const KEY = 'funpath-demo-v5';
+const KEY = 'funpath-demo-v6';
 
 interface Saved {
   docs: Record<string, unknown>;
@@ -74,7 +75,20 @@ export async function createDemoBackend(): Promise<Backend> {
 
   const ctx = (): Ctx => {
     const u = sessionUid ? auth.users[sessionUid] : undefined;
-    return { uid: u?.uid ?? null, claims: u?.claims ?? null, displayName: u?.displayName, now: Date.now(), store, auth, random: Math.random };
+    return {
+      uid: u?.uid ?? null,
+      claims: u?.claims ?? null,
+      displayName: u?.displayName,
+      now: Date.now(),
+      store,
+      auth,
+      random: Math.random,
+      email: u?.email,
+      emailVerified: true,
+      platformAdmins: [DEMO_STAFF_EMAIL],
+      // A pretend checkout page in the demo: nobody is charged.
+      payments: testGateway(),
+    };
   };
 
   const signInWith = (u: MemoryUser | undefined, password: string) => {
@@ -125,7 +139,7 @@ export async function createDemoBackend(): Promise<Backend> {
         const result = await handlers[name](ctx(), input);
         save();
         emitChange();
-        if (name === 'signupOrg') emitAuth();
+        if (name === 'signupOrg' || name === 'claimPlatformAdmin') emitAuth();
         return result as never;
       } catch (e) {
         if (e instanceof CoreError) throw new BackendError(e.code, e.message);
@@ -138,7 +152,7 @@ export async function createDemoBackend(): Promise<Backend> {
       changeListeners.add(cb);
       return () => changeListeners.delete(cb);
     },
-    personas: () => personas.map((p) => ({ ...p, orgSlug } as Persona)),
+    personas: () => personas.map((p) => ({ orgSlug, ...p }) as Persona),
     async signInAs(uid) {
       sessionUid = uid;
       save();

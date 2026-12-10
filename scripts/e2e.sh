@@ -6,6 +6,8 @@ PORT="${E2E_PORT:-4321}"
 
 pnpm --filter functions build
 node functions/scripts/pack.mjs
+# The emulator uses a pretend payment provider; this only satisfies the secret declaration.
+echo 'PAYSTACK_SECRET_KEY=not-configured' > functions/.deploy/.secret.local
 
 NEXT_TELEMETRY_DISABLED=1 \
 NEXT_PUBLIC_FUNPATH_MODE=firebase \

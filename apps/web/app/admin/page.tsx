@@ -2,6 +2,7 @@
 
 import type { AuditDoc, MemberDoc, RollupDoc } from '@funpath/core';
 import { dayKey } from '@funpath/core';
+import { planById } from '@funpath/shared';
 import Link from 'next/link';
 import { useState } from 'react';
 import { AdminShell } from '@/components/shell';
@@ -55,7 +56,8 @@ function Overview() {
   const centres = Object.entries(rollup?.centres ?? {}).filter(([id]) => isOrg || s.centreIds.includes(id));
   const learners = (members ?? []).filter((m) => m.data.role === 'student' && (isOrg || m.data.centreIds.some((c) => s.centreIds.includes(c))));
   const teachers = (members ?? []).filter((m) => m.data.role === 'teacher' && (isOrg || m.data.centreIds.some((c) => s.centreIds.includes(c))));
-  const seats = s.org?.limits.seats ?? 0;
+  const seats = s.org?.billing.seats ?? 0;
+  const planName = planById(s.org?.billing.planId)?.name ?? 'current';
   const maxXp = Math.max(1, ...centres.map(([, c]) => (c.learners ? c.xp / c.learners : 0)));
 
   const refresh = async () => {
@@ -88,7 +90,7 @@ function Overview() {
         {isOrg && seats ? (
           <div className="mt-5 max-w-md">
             <div className="mb-1 flex justify-between text-xs text-white/70">
-              <span>Seats used on the {s.org?.plan} plan</span>
+              <span>Learner places used on the {planName} plan</span>
               <span>
                 {learners.length} / {seats}
               </span>
