@@ -1,0 +1,4 @@
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-ancestors https://app.funpath.org http://localhost:3000 http://localhost:4321
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer

@@ -11,3 +11,5 @@ firestore-debug.log*
 coverage/
 next-env.d.ts
 *.tsbuildinfo
+apps/web/public/sandbox/
+apps/web/public/blockly-media/
