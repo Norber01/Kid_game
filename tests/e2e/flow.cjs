@@ -1,6 +1,7 @@
 // Whole-journey test of the real Firebase mode, run against the local emulators:
-// a school signs up, is locked until it pays (test checkout), adds a teacher (who sets their own password from the link),
-// the teacher makes a class and a learner and starts Business World, the learner
+// a school signs up (email, password, confirm), is locked until it pays (test checkout), adds a teacher by name,
+// the teacher signs in with the teacher code + name, makes a class, adds a learner by name and starts Business World;
+// the learner signs in with the student code + name
 // signs in, takes a quiz and submits a plan, and the teacher closes the week.
 //
 // Run from the repo root:  pnpm test:e2e
@@ -34,13 +35,17 @@ const log = (...a) => console.log('▶', ...a);
     await page.goto(BASE + '/signup/');
     await page.getByLabel('Your name').first().fill('Monica Owner');
     await page.getByLabel('Email').fill('owner@test.org');
-    await page.getByLabel('Password').fill('owner-pass-123');
+    await page.getByLabel(/^Password/).fill('owner-pass-123');
+    await page.getByLabel('Confirm password').fill('owner-pass-123');
     await page.getByLabel('School or organisation name').fill('Test Academy');
     await page.getByPlaceholder(/name$/).first().fill('Accra Main');
+    await page.getByText('permission').click();
     await page.getByRole('button', { name: /Create Test Academy/ }).click();
     await page.getByText('is ready!').waitFor({ timeout: 30000 });
-    const slug = (await page.locator('b').first().textContent()).trim();
-    log('org created, school code', slug);
+    const studentCode = (await page.getByTestId('new-student-code').textContent()).trim();
+    const staffCode = (await page.getByTestId('new-staff-code').textContent()).trim();
+    log('org created, student code', studentCode, 'teacher code', staffCode);
+    await page.screenshot({ path: `${SHOTS}/0-codes.png` });
 
     // 2. Nothing opens until the school pays: the admin only reaches billing.
     step = 'pay';
@@ -56,25 +61,17 @@ const log = (...a) => console.log('▶', ...a);
     await page.getByText('Payment received').waitFor({ timeout: 30000 });
     log('school paid (test checkout) and is open');
 
-    // 3. Owner adds a teacher and gets a set-password link.
+    // 3. Owner adds a teacher: a name is enough.
     step = 'add-teacher';
     await page.goto(BASE + '/admin/people/');
-    await page.getByRole('button', { name: /Add staff/ }).click();
-    await page.getByLabel('Role').selectOption('teacher');
-    await page.getByLabel('Full name').fill('Ms Test Teacher');
-    await page.getByLabel('Work email').fill('teacher@test.org');
-    await page.getByRole('button', { name: /^Add teacher/ }).click();
-    const linkBox = page.locator('input[readonly]');
-    await linkBox.waitFor({ timeout: 20000 });
-    const link = await linkBox.inputValue();
-    const oob = new URL(link).searchParams.get('oobCode');
-    log('teacher setup link received', oob ? 'with oobCode' : link);
-    const r = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:resetPassword?key=demo-key`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ oobCode: oob, newPassword: 'teacher-pass-123' }),
-    });
-    if (!r.ok) throw new Error('reset failed ' + (await r.text()));
-    log('teacher set own password via link');
-    await page.screenshot({ path: `${SHOTS}/1-owner.png` });
+    await page.getByTestId('staff-code').waitFor({ timeout: 20000 });
+    await page.getByRole('button', { name: /Add teacher/ }).click();
+    await page.getByPlaceholder('Mr Yaw Darko').fill('Ms Test Teacher');
+    await page.getByRole('button', { name: /^➕ Add/ }).click();
+    await page.getByText('can sign in now').waitFor({ timeout: 20000 });
+    const teacherName = (await page.getByTestId('login-username').textContent()).trim();
+    log('teacher added by name; signs in as', teacherName);
+    await page.screenshot({ path: `${SHOTS}/1-owner.png`, fullPage: true });
     await page.context().close();
 
     // 4. Teacher creates a class and a learner.
@@ -82,8 +79,8 @@ const log = (...a) => console.log('▶', ...a);
     page = await fresh('teacher');
     await page.goto(BASE + '/signin/');
     await page.getByRole('button', { name: /Teacher$/ }).click();
-    await page.getByLabel('Email').fill('teacher@test.org');
-    await page.getByLabel('Password').fill('teacher-pass-123');
+    await page.getByLabel('Teacher code').fill(staffCode.toLowerCase());
+    await page.getByLabel('Your name').fill('Ms Test Teacher');
     await page.getByRole('button', { name: 'Sign in' }).click();
     await page.waitForURL(/\/teach\//, { timeout: 20000 });
     await page.getByRole('button', { name: /New class/ }).click();
@@ -93,16 +90,13 @@ const log = (...a) => console.log('▶', ...a);
     await page.getByText('JHS1 Test').first().click();
     await page.waitForURL(/\/teach\/class\//);
     await page.getByRole('button', { name: /Add learner/ }).click();
-    await page.getByLabel('Name shown in class').fill('Kojo');
-    await page.getByLabel('Full legal name').fill('Kojo Asante');
-    await page.getByLabel('Username').fill('kojo');
-    await page.getByLabel('Birth year').fill('2014');
-    await page.getByLabel('Parent or guardian contact').fill('024 000 0000');
-    await page.getByText('Guardian consent recorded').click();
-    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.getByLabel('Student’s name').fill('Kojo Asante');
+    await page.getByRole('button', { name: /^➕ Add/ }).click();
     await page.getByText('can sign in now').waitFor({ timeout: 20000 });
-    const pw = (await page.getByTestId('secret-word').textContent()).trim();
-    log('learner created');
+    const kidName = (await page.getByTestId('login-username').textContent()).trim();
+    const shownCode = (await page.getByTestId('login-code').textContent()).trim();
+    if (shownCode !== studentCode) throw new Error(`teacher sees ${shownCode}, expected ${studentCode}`);
+    log('learner added by name; signs in as', kidName);
     await page.getByRole('button', { name: /Business World/ }).click();
     await page.getByRole('button', { name: /Start challenge/ }).click();
     await page.getByText(/Week 1 of/).waitFor({ timeout: 30000 });
@@ -114,9 +108,13 @@ const log = (...a) => console.log('▶', ...a);
     step = 'learner';
     page = await fresh('learner');
     await page.goto(BASE + '/signin/');
-    await page.getByLabel('School or family code').fill(slug);
-    await page.getByLabel('Your username').fill('kojo');
-    await page.getByLabel('Secret word').fill(pw);
+    // A student cannot use the student code to sign in as their teacher.
+    await page.getByLabel('Student code').fill(studentCode);
+    await page.getByLabel('Your name').fill('Ms Test Teacher');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByText('do not match').waitFor({ timeout: 20000 });
+    log('student code refused for a teacher name');
+    await page.getByLabel('Your name').fill(kidName);
     await page.getByRole('button', { name: 'Sign in' }).click();
     await page.waitForURL(/\/learn\//, { timeout: 20000 });
     await page.getByText(/Kojo/).first().waitFor();

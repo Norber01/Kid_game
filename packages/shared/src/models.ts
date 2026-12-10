@@ -64,6 +64,8 @@ export const SignupOrgInput = z.object({
   /** Families get a single "Home" centre made for them. */
   centres: z.array(z.object({ name, region: z.string().trim().max(60) })).max(20).default([]),
   adminDisplayName: name,
+  /** Schools confirm once that they have parents' permission for the children they add. */
+  guardianConsent: z.boolean().default(false),
 });
 
 export const StartCheckoutInput = z.object({
@@ -82,26 +84,37 @@ export const GrantAccessInput = z.object({
   note: z.string().trim().max(200).default(''),
 });
 
-export const ResetLearnerPasswordInput = z.object({ orgId: id, uid: id });
 
+const optText = (max: number) => z.string().trim().max(max).nullish().transform((v) => v || undefined);
+
+/** Adding someone needs only a name. Everything else is optional. */
 export const CreateMemberInput = z.object({
   orgId: id,
   role: z.enum(ROLES),
   centreIds: z.array(id).max(20),
   displayName: name,
-  /** Username for teacher-created learner accounts (no email needed). */
-  username: z.string().trim().toLowerCase().regex(/^[a-z0-9._]{3,24}$/).nullish().transform((v) => v ?? undefined),
-  email: z.string().email().nullish().transform((v) => v ?? undefined),
+  /** What they type to sign in. Made from their name if left out. */
+  username: z.string().trim().toLowerCase().regex(/^[a-z0-9._]{2,24}$/).nullish().transform((v) => v ?? undefined),
+  /** Contact details only: nobody signs in with these. */
+  email: z.string().trim().email().nullish().or(z.literal('')).transform((v) => v || undefined),
+  phone: optText(20),
   learner: z
     .object({
-      legalName: name,
-      birthYear: z.number().int().min(1920).max(2030),
-      level: z.string().max(10),
-      guardianContact: z.string().trim().max(120),
-      consentRecorded: z.boolean(),
+      birthYear: z.number().int().min(1990).max(2030).nullish().transform((v) => v ?? undefined),
+      level: optText(10),
+      guardianContact: optText(120),
     })
-    .nullish().transform((v) => v ?? undefined),
+    .nullish()
+    .transform((v) => v ?? undefined),
 });
+
+/** Teachers and students sign in with their school's code and their name. */
+export const CodeSignInInput = z.object({
+  code: z.string().trim().min(4).max(40),
+  username: z.string().trim().min(1).max(40),
+});
+
+export const RotateCodeInput = z.object({ orgId: id, which: z.enum(['student', 'staff']) });
 
 export const CreateClassInput = z.object({
   orgId: id,

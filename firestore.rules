@@ -80,6 +80,11 @@ service cloud.firestore {
     }
 
     // ---------- tenant data ----------
+    // Code -> organisation index for code sign-in: Cloud Functions only.
+    match /loginCodes/{code} {
+      allow read, write: if false;
+    }
+
     match /orgs/{orgId} {
       // Members always see their org record, so the app can tell them whether it is paid.
       allow read: if memberOf(orgId) || isPlatform();
@@ -87,6 +92,15 @@ service cloud.firestore {
 
       match /payments/{ref} {
         allow read: if (memberOf(orgId) && role() == 'orgAdmin') || isPlatform();
+        allow write: if false;
+      }
+
+      // Sign-in codes. Teachers can see the student code to share with their class;
+      // only the boss and centre admins see the teacher code.
+      match /codes/{which} {
+        allow read: if (memberOf(orgId) && role() == 'orgAdmin') || isPlatform()
+          || (which == 'student' && isStaff(orgId))
+          || (which == 'staff' && isRole(orgId, 'centreAdmin'));
         allow write: if false;
       }
 

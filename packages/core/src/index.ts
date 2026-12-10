@@ -1,4 +1,5 @@
-import { createMember, resetLearnerPassword, signupOrg } from './accounts';
+import { createMember, signupOrg } from './accounts';
+import { codeSignIn, rotateCode } from './codes';
 import { claimPlatformAdmin, confirmPayment, grantAccess, requirePaidOrg, startCheckout } from './billing';
 import { refreshRollup } from './analytics';
 import { advanceRound, auditVentures, createBizChallenge, submitDecision } from './business';
@@ -39,9 +40,10 @@ export const handlers = {
   confirmPayment,
   grantAccess,
   claimPlatformAdmin,
+  codeSignIn,
+  rotateCode,
   // paid organisations only
   createMember: paid(createMember),
-  resetLearnerPassword: paid(resetLearnerPassword),
   createClass: paid(createClass),
   joinClass: paid(joinClass),
   enrolLearner: paid(enrolLearner),

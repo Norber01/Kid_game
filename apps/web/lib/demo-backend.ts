@@ -6,7 +6,6 @@
 import {
   CoreError,
   handlers,
-  learnerEmail,
   MemoryAuth,
   MemoryStore,
   type Ctx,
@@ -18,14 +17,13 @@ import { createRng } from '@funpath/sim';
 import { BackendError, type Backend, type Persona, type SessionUser } from './backend';
 import { DEMO_STAFF_EMAIL, seedDemoWorld } from './demo-seed';
 
-const KEY = 'funpath-demo-v6';
+const KEY = 'funpath-demo-v7';
 
 interface Saved {
   docs: Record<string, unknown>;
   users: Record<string, MemoryUser>;
   sessionUid: string | null;
   personas: Persona[];
-  orgSlug: string;
 }
 
 export async function createDemoBackend(): Promise<Backend> {
@@ -33,12 +31,11 @@ export async function createDemoBackend(): Promise<Backend> {
   let auth = new MemoryAuth();
   let sessionUid: string | null = null;
   let personas: Persona[] = [];
-  let orgSlug = '';
   const authListeners = new Set<(u: SessionUser | null) => void>();
   const changeListeners = new Set<() => void>();
 
   const save = () => {
-    const data: Saved = { docs: store.docs, users: auth.users, sessionUid, personas, orgSlug };
+    const data: Saved = { docs: store.docs, users: auth.users, sessionUid, personas };
     try {
       localStorage.setItem(KEY, JSON.stringify(data));
     } catch {
@@ -54,14 +51,12 @@ export async function createDemoBackend(): Promise<Backend> {
       auth = new MemoryAuth(s.users);
       sessionUid = s.sessionUid;
       personas = s.personas;
-      orgSlug = s.orgSlug;
       return;
     }
     store = new MemoryStore();
     auth = new MemoryAuth({}, createRng('demo-auth'));
     const seeded = await seedDemoWorld(store, auth);
     personas = seeded.personas;
-    orgSlug = seeded.orgSlug;
     sessionUid = null;
     save();
   };
@@ -111,8 +106,16 @@ export async function createDemoBackend(): Promise<Backend> {
     async signInStaff(email, password) {
       signInWith(auth.findByEmail(email), password);
     },
-    async signInLearner(slug, username, password) {
-      signInWith(auth.findByEmail(learnerEmail(username.trim().toLowerCase(), slug.trim().toLowerCase())), password);
+    async signInWithCode(code, username) {
+      try {
+        const r = await handlers.codeSignIn({ ...ctx(), uid: null, claims: null }, { code, username });
+        sessionUid = r.uid;
+        save();
+        emitAuth();
+      } catch (e) {
+        if (e instanceof CoreError) throw new BackendError(e.code, e.message);
+        throw e;
+      }
     },
     async registerStaff(email, password, displayName) {
       try {
@@ -152,7 +155,7 @@ export async function createDemoBackend(): Promise<Backend> {
       changeListeners.add(cb);
       return () => changeListeners.delete(cb);
     },
-    personas: () => personas.map((p) => ({ orgSlug, ...p }) as Persona),
+    personas: () => personas,
     async signInAs(uid) {
       sessionUid = uid;
       save();

@@ -86,15 +86,20 @@ Result: Claude opens a pull request and turns on auto-merge. GitHub merges it **
      | `PLATFORM_ADMIN_EMAILS` | your own email (comma-separate several), for the FuNPath staff page |
 9. **Actions → Deploy → Run workflow → dev**. The first run takes about 10 minutes (Google turns on its services). The summary at the bottom of the run shows ✅ for each part, and your live site is at **https://funpath-dev.pages.dev**.
 10. Firebase **App Check → APIs → Cloud Functions → Enforce**.
+11. **Let teachers and students sign in with a code** (2 min, once, after the first deploy):
+    - **console.cloud.google.com** (project `funpath-dev`) → search bar: **IAM Service Account Credentials API** → **Enable**.
+    - **IAM & Admin → IAM** → find the row called **Default compute service account** (`…-compute@developer.gserviceaccount.com`) → ✏️ pencil → **+ Add another role** → **Service Account Token Creator** → **Save**.
+    - Without this, school and parent sign-in works but the 🎒 Student and 👩🏾‍🏫 Teacher doors say "Something went wrong".
 
 ### Test it
 
 1. Open **funpath-dev.pages.dev** → **Sign in → School / Parent → Open an account** → create a school. You land on **Plan & billing**: the school is locked until it pays.
    - Without Paystack (Part C2), open it yourself: sign in with your `PLATFORM_ADMIN_EMAILS` email (sign up first if needed, using **FuNPath staff** at the bottom of the sign-up page), go to **/platform/** → **Confirm my email** → click the link in the email → **Claim staff access** → **Open by hand** next to the school.
-2. **People → Add staff** (yourself as a teacher, with a second email) → open the one-time link in a private window → set a password.
-3. As the teacher: create a class → **Add learner** → write down the school code, username and secret word.
-4. As the learner: do a lesson, a quiz and a game. XP should go up.
-5. As the teacher: **Business World → Start challenge**. Have the learner decide week 1, then **Close week**.
+2. **People**: the top shows your two codes. **Student code** is for students (teachers can see it too); **Teacher code** is for staff only. **🔄 Make a new code** if one gets out.
+3. **People → Add teacher** → type a name (phone and email are optional) → **Add**.
+4. In a private window: **Sign in → 👩🏾‍🏫 Teacher** → the teacher code + the teacher's name. Create a class → **Add learner** → type the learner's name → **Add**.
+5. In another private window: **Sign in → 🎒 Student** → the student code + the learner's first name. Do a lesson, a quiz and a game. XP should go up.
+6. As the teacher: **Business World → Start challenge**. Have the learner decide week 1, then **Close week**.
 
 ## Part C2: take payments with Paystack (30 min + Paystack's checks)
 
@@ -113,7 +118,7 @@ Prices are in one file: `packages/shared/src/plans.ts`. Tell Claude your prices 
 
 ## Part D: the real site (`prod`), when the pilot starts
 
-Repeat **Part C** with a project called `funpath-prod` (and the domain `funpath-prod.pages.dev`). In GitHub, create an environment called **`prod`** with the same secrets and variables (using the prod values), plus the two Cloudflare secrets from Part B.
+Repeat **Part C** (including step 11) with a project called `funpath-prod` (and the domain `funpath-prod.pages.dev`). In GitHub, create an environment called **`prod`** with the same secrets and variables (using the prod values), plus the two Cloudflare secrets from Part B.
 
 To publish: **Actions → Deploy → Run workflow → `prod`**. The site goes to **https://funpath-prod.pages.dev**.
 

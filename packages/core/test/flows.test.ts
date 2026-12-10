@@ -44,6 +44,7 @@ async function setupOrg() {
     country: 'GH',
     centres: [{ name: 'Accra Central', region: 'Greater Accra' }, { name: 'Kumasi North', region: 'Ashanti' }],
     adminDisplayName: 'Mr Mensah',
+    guardianConsent: true,
   });
   const [accra, kumasi] = org.centreIds as [string, string];
   await w.pay(owner, org.orgId);
@@ -58,7 +59,7 @@ async function setupOrg() {
   for (const [i, name] of ['Kofi', 'Ama', 'Yaw'].entries()) {
     const r = await w.call(teacher, 'createMember', {
       orgId: org.orgId, role: 'student', centreIds: [accra], displayName: name, username: `${name.toLowerCase()}${i}`,
-      learner: { legalName: `${name} Test`, birthYear: 2015, level: 'JHS1', guardianContact: '024 000 0000', consentRecorded: true },
+      learner: { birthYear: 2015, level: 'JHS1' },
     });
     learners.push(r.uid);
     await w.call(r.uid, 'joinClass', { code: cls.joinCode });
@@ -77,25 +78,32 @@ describe('M1 done-when: organisations and accounts', () => {
   it("refuses another organisation's admin all of its data", async () => {
     const t = await setupOrg();
     const rival = await t.auth.createUser({ displayName: 'Rival', email: 'rival@other.test', password: 'x' });
-    const other = await t.call(rival, 'signupOrg', { orgName: 'Other School', country: 'GH', centres: [{ name: 'Main', region: 'Volta' }], adminDisplayName: 'Rival' });
+    const other = await t.call(rival, 'signupOrg', { orgName: 'Other School', country: 'GH', centres: [{ name: 'Main', region: 'Volta' }], adminDisplayName: 'Rival', guardianConsent: true });
     await t.pay(rival, other.orgId);
-    await expectCode(t.call(rival, 'createMember', { orgId: t.orgId, role: 'teacher', centreIds: [t.accra], displayName: 'Spy', email: 's@x.test' }), 'permission-denied');
+    await expectCode(t.call(rival, 'createMember', { orgId: t.orgId, role: 'teacher', centreIds: [t.accra], displayName: 'Spy' }), 'permission-denied');
     await expectCode(t.call(rival, 'postAnnouncement', { orgId: t.orgId, classId: t.cls.classId, text: 'hi' }), 'permission-denied');
     await expectCode(t.call(rival, 'createBizChallenge', { orgId: t.orgId, classId: t.cls.classId }), 'permission-denied');
   });
 
-  it('refuses an under-13 account without consent', async () => {
+  it('adds a student by name alone and makes a unique username', async () => {
     const t = await setupOrg();
-    await expectCode(t.call(t.teacher, 'createMember', {
-      orgId: t.orgId, role: 'student', centreIds: [t.accra], displayName: 'Esi', username: 'esi',
-      learner: { legalName: 'Esi T', birthYear: 2018, level: 'P3', guardianContact: '', consentRecorded: false },
-    }), 'failed-precondition');
+    const a = await t.call(t.teacher, 'createMember', { orgId: t.orgId, role: 'student', centreIds: [t.accra], displayName: 'Esi Mensah' });
+    const b = await t.call(t.teacher, 'createMember', { orgId: t.orgId, role: 'student', centreIds: [t.accra], displayName: 'Esi Owusu' });
+    expect([a.username, b.username]).toEqual(['esi', 'esi2']);
+    const tch = await t.call(t.owner, 'createMember', { orgId: t.orgId, role: 'teacher', centreIds: [t.accra], displayName: 'Mr Boateng', phone: '024 111 2222' });
+    expect(tch.username).toBe('mrboateng');
+  });
+
+  it('asks a school to confirm parental permission at sign-up', async () => {
+    const w = world();
+    const owner = await w.auth.createUser({ displayName: 'Head', email: 'h@x.test', password: 'x' });
+    await expectCode(w.call(owner, 'signupOrg', { orgName: 'No Consent', country: 'GH', centres: [{ name: 'Main', region: 'Volta' }], adminDisplayName: 'Head' }), 'failed-precondition');
   });
 
   it('only creates accounts downwards and inside your centre', async () => {
     const t = await setupOrg();
-    await expectCode(t.call(t.teacher, 'createMember', { orgId: t.orgId, role: 'teacher', centreIds: [t.accra], displayName: 'X', email: 'x@x.test' }), 'permission-denied');
-    await expectCode(t.call(t.centreAdmin, 'createMember', { orgId: t.orgId, role: 'teacher', centreIds: [t.kumasi], displayName: 'X', email: 'x@x.test' }), 'permission-denied');
+    await expectCode(t.call(t.teacher, 'createMember', { orgId: t.orgId, role: 'teacher', centreIds: [t.accra], displayName: 'X' }), 'permission-denied');
+    await expectCode(t.call(t.centreAdmin, 'createMember', { orgId: t.orgId, role: 'teacher', centreIds: [t.kumasi], displayName: 'X' }), 'permission-denied');
   });
 });
 
@@ -103,9 +111,9 @@ describe('paying for FuNPath', () => {
   it('keeps an unpaid school closed to everyone but its admin, then opens it on payment', async () => {
     const w = world();
     const owner = await w.auth.createUser({ displayName: 'Head', email: 'head@hill.test', password: 'x' });
-    const org = await w.call(owner, 'signupOrg', { orgName: 'Hilltop Academy', country: 'GH', centres: [{ name: 'Main', region: 'Volta' }], adminDisplayName: 'Head' });
+    const org = await w.call(owner, 'signupOrg', { orgName: 'Hilltop Academy', country: 'GH', centres: [{ name: 'Main', region: 'Volta' }], adminDisplayName: 'Head', guardianConsent: true });
     await expectCode(
-      w.call(owner, 'createMember', { orgId: org.orgId, role: 'teacher', centreIds: org.centreIds, displayName: 'T', email: 't@hill.test' }),
+      w.call(owner, 'createMember', { orgId: org.orgId, role: 'teacher', centreIds: org.centreIds, displayName: 'T' }),
       'failed-precondition',
     );
     // A family plan is not for schools.
@@ -115,13 +123,12 @@ describe('paying for FuNPath', () => {
     const doc = (await w.store.get<OrgDoc>(`orgs/${org.orgId}`))!;
     expect(doc.billing.seats).toBe(100);
     expect(doc.billing.paidUntil).toBeGreaterThan(w.now() + 100 * 86_400_000);
-    const teacher = await w.call(owner, 'createMember', { orgId: org.orgId, role: 'teacher', centreIds: org.centreIds, displayName: 'T', email: 't@hill.test' });
+    const teacher = await w.call(owner, 'createMember', { orgId: org.orgId, role: 'teacher', centreIds: org.centreIds, displayName: 'T' });
     const cls = await w.call(teacher.uid, 'createClass', { orgId: org.orgId, centreId: org.centreIds[0], name: 'IT class', level: 'JHS1', subjects: ['ICT'] });
     const kid = await w.call(teacher.uid, 'createMember', {
       orgId: org.orgId, role: 'student', centreIds: org.centreIds, displayName: 'Akua', username: 'akua',
-      learner: { legalName: 'Akua B', birthYear: 2012, level: 'JHS1', guardianContact: '', consentRecorded: true },
     });
-    expect(kid.starterPassword).toMatch(/^[a-z]+\d{2}$/);
+    expect(kid.username).toBe('akua');
     await w.call(kid.uid, 'joinClass', { code: cls.joinCode });
 
     // Confirming the same payment again changes nothing.
@@ -145,13 +152,12 @@ describe('paying for FuNPath', () => {
     expect(org.kind).toBe('family');
     expect(org.homeClassId).toBeTruthy();
     await expectCode(
-      w.call(mum, 'createMember', { orgId: fam.orgId, role: 'teacher', centreIds: fam.centreIds, displayName: 'T', email: 't@x.test' }),
+      w.call(mum, 'createMember', { orgId: fam.orgId, role: 'teacher', centreIds: fam.centreIds, displayName: 'T' }),
       'permission-denied',
     );
     const kid = (n: string) =>
       w.call(mum, 'createMember', {
         orgId: fam.orgId, role: 'student', centreIds: fam.centreIds, displayName: n, username: n.toLowerCase(),
-        learner: { legalName: `${n} Boateng`, birthYear: 2016, level: 'P4', guardianContact: 'Mum', consentRecorded: true },
       });
     const first = await kid('Nana');
     expect(await w.store.get(`orgs/${fam.orgId}/classes/${org.homeClassId}/enrolments/${first.uid}`)).toBeTruthy();
@@ -161,20 +167,55 @@ describe('paying for FuNPath', () => {
     await expectCode(kid('Kojo'), 'resource-exhausted');
   });
 
-  it('lets staff give a learner a new secret word, and only their own learners', async () => {
-    const t = await setupOrg();
-    const kofi = t.learners[0]!;
-    const res = await t.call(t.teacher, 'resetLearnerPassword', { orgId: t.orgId, uid: kofi });
-    expect(t.auth.users[kofi]!.password).toBe(res.starterPassword);
-    const stranger = (await t.call(t.owner, 'createMember', { orgId: t.orgId, role: 'teacher', centreIds: [t.kumasi], displayName: 'Mr K', email: 'k@sunrise.test' })).uid;
-    await expectCode(t.call(stranger, 'resetLearnerPassword', { orgId: t.orgId, uid: kofi }), 'permission-denied');
-    await expectCode(t.call(kofi, 'resetLearnerPassword', { orgId: t.orgId, uid: t.learners[1] }), 'permission-denied');
+  it('signs teachers and students in with a code and their name', async () => {
+    const w = world();
+    const owner = await w.auth.createUser({ displayName: 'Head', email: 'head@code.test', password: 'x' });
+    const org = await w.call(owner, 'signupOrg', { orgName: 'The Bright Stars School', country: 'GH', centres: [{ name: 'Main', region: 'Volta' }], adminDisplayName: 'Head', guardianConsent: true });
+    expect(org.studentCode).toMatch(/^BRIGHT-[A-Z2-9]{6}$/);
+    expect(org.staffCode).toMatch(/^BRIGHT-[A-Z2-9]{6}$/);
+    expect(org.staffCode).not.toBe(org.studentCode);
+    await w.pay(owner, org.orgId);
+    const teacher = await w.call(owner, 'createMember', { orgId: org.orgId, role: 'teacher', centreIds: org.centreIds, displayName: 'Ms Adjoa' });
+    const kid = await w.call(teacher.uid, 'createMember', { orgId: org.orgId, role: 'student', centreIds: org.centreIds, displayName: 'Kofi Mensah' });
+
+    // Student: student code + username, or full name; spacing and case don't matter.
+    const s1 = await w.call(null, 'codeSignIn', { code: org.studentCode.toLowerCase().replace('-', ' '), username: 'Kofi' });
+    expect(s1.uid).toBe(kid.uid);
+    expect(s1.token).toBe(`memory-token:${kid.uid}`);
+    expect((await w.call(null, 'codeSignIn', { code: org.studentCode, username: 'kofi mensah' })).uid).toBe(kid.uid);
+    // Teacher: teacher code + name.
+    expect((await w.call(null, 'codeSignIn', { code: org.staffCode!, username: 'Ms Adjoa' })).uid).toBe(teacher.uid);
+    // A student cannot use the student code to become their teacher, and wrong codes fail.
+    await expectCode(w.call(null, 'codeSignIn', { code: org.studentCode, username: 'Ms Adjoa' }), 'not-found');
+    await expectCode(w.call(null, 'codeSignIn', { code: org.staffCode!, username: 'kofi' }), 'not-found');
+    await expectCode(w.call(null, 'codeSignIn', { code: 'NOPE-123456', username: 'kofi' }), 'not-found');
+
+    // The boss makes a new student code: the old one stops working.
+    await expectCode(w.call(teacher.uid, 'rotateCode', { orgId: org.orgId, which: 'student' }), 'permission-denied');
+    const fresh = await w.call(owner, 'rotateCode', { orgId: org.orgId, which: 'student' });
+    await expectCode(w.call(null, 'codeSignIn', { code: org.studentCode, username: 'kofi' }), 'not-found');
+    expect((await w.call(null, 'codeSignIn', { code: fresh.code, username: 'kofi' })).uid).toBe(kid.uid);
+
+    // When the term runs out the code stops working.
+    w.tick(200 * 86_400_000);
+    await expectCode(w.call(null, 'codeSignIn', { code: fresh.code, username: 'kofi' }), 'failed-precondition');
+  });
+
+  it('refuses code sign-in before an organisation pays', async () => {
+    const w = world();
+    const mum = await w.auth.createUser({ displayName: 'Mum', email: 'mum@x.test', password: 'x' });
+    const fam = await w.call(mum, 'signupOrg', { kind: 'family', orgName: 'Owusu Family', country: 'GH', adminDisplayName: 'Mum' });
+    expect(fam.staffCode).toBeNull();
+    await w.pay(mum, fam.orgId, 'family');
+    await w.call(mum, 'createMember', { orgId: fam.orgId, role: 'student', centreIds: fam.centreIds, displayName: 'Abena' });
+    w.tick(200 * 86_400_000);
+    await expectCode(w.call(null, 'codeSignIn', { code: fam.studentCode, username: 'abena' }), 'failed-precondition');
   });
 
   it('lets FuNPath staff grant access after a cash payment, and nobody else', async () => {
     const w = world();
     const owner = await w.auth.createUser({ displayName: 'Head', email: 'head@x.test', password: 'x' });
-    const org = await w.call(owner, 'signupOrg', { orgName: 'Cash School', country: 'GH', centres: [{ name: 'Main', region: 'Volta' }], adminDisplayName: 'Head' });
+    const org = await w.call(owner, 'signupOrg', { orgName: 'Cash School', country: 'GH', centres: [{ name: 'Main', region: 'Volta' }], adminDisplayName: 'Head', guardianConsent: true });
     await expectCode(w.call(owner, 'grantAccess', { orgId: org.orgId, planId: 'school', months: 12 }), 'permission-denied');
     const stranger = await w.auth.createUser({ displayName: 'S', email: 'someone@x.test', password: 'x' });
     await expectCode(w.call(stranger, 'claimPlatformAdmin', {}), 'permission-denied');
@@ -184,7 +225,7 @@ describe('paying for FuNPath', () => {
     await w.call(team, 'grantAccess', { orgId: org.orgId, planId: 'school', months: 12, note: 'Paid cash at the office' });
     const doc = (await w.store.get<OrgDoc>(`orgs/${org.orgId}`))!;
     expect(doc.billing.seats).toBe(500);
-    await w.call(owner, 'createMember', { orgId: org.orgId, role: 'teacher', centreIds: org.centreIds, displayName: 'T', email: 't@x.test' });
+    await w.call(owner, 'createMember', { orgId: org.orgId, role: 'teacher', centreIds: org.centreIds, displayName: 'T' });
   });
 });
 

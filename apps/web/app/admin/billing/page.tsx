@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import type { Doc, PaymentDoc } from '@funpath/core';
 import { formatMoney, isPaid, planById, plansFor } from '@funpath/shared';
 import { useEffect, useRef, useState } from 'react';
@@ -68,8 +69,8 @@ function Billing() {
           <h2 className="text-2xl font-extrabold">🎉 Payment received. {org.name} is open!</h2>
           <p className="mt-1">
             {family
-              ? 'Now add your children on the “My children” page and give each one the family code, username and secret word.'
-              : 'Now add your teachers and learners on the People page. Teachers can create classes and add their own students.'}
+              ? 'Now add your children on the “My children” page (a name is enough) and give them the family code.'
+              : 'Now add your teachers and students on the People page (a name is enough) and share the codes. Teachers can create classes and add their own students.'}
           </p>
         </Card>
       ) : result === 'pending' ? (
@@ -94,7 +95,11 @@ function Billing() {
                 : 'Choose a plan below. Until it is paid, your teachers and learners cannot sign in.'}
           </div>
           <div className="mt-2 text-sm">
-            {family ? 'Family' : 'School'} code: <b className="rounded bg-sun-soft px-1 font-mono">{org.slug}</b>
+            🔑 Sign-in codes are on the{' '}
+            <Link className="font-bold text-sky underline" href="/admin/people/">
+              {family ? 'My children' : 'People'} page
+            </Link>
+            .
           </div>
         </div>
         <Pill tone={paid ? 'leaf' : 'tomato'}>{paid ? 'Active' : 'Not paid'}</Pill>

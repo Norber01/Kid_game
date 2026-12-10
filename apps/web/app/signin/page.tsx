@@ -22,7 +22,7 @@ export default function SignIn() {
   const { backend, user } = useSession();
   const router = useRouter();
   const [tab, setTab] = useState<Door>('learner');
-  const [org, setOrg] = useState('');
+  const [code, setCode] = useState('');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -57,8 +57,8 @@ export default function SignIn() {
       // On a slow phone the sign-in code may still be loading: wait for it instead of ignoring the tap.
       const backend = await getBackend();
       await backend.ready();
-      if (tab === 'learner') await backend.signInLearner(org, username, password);
-      else await backend.signInStaff(email, password);
+      if (tab === 'owner') await backend.signInStaff(email, password);
+      else await backend.signInWithCode(code, username);
       await go(backend);
     } catch (err) {
       setError((err as Error).message);
@@ -93,23 +93,36 @@ export default function SignIn() {
               ))}
             </div>
             <form className="mt-5 space-y-4" onSubmit={submit}>
-              {tab === 'learner' ? (
+              {tab === 'owner' ? (
                 <>
-                  <Field label="School or family code" hint="Your teacher or parent gives you this, e.g. sunrise-a1b2">
-                    <input className={inputCls} value={org} onChange={(e) => setOrg(e.target.value)} required autoCapitalize="none" />
+                  <Field label="Email">
+                    <input className={inputCls} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
                   </Field>
-                  <Field label="Your username" hint="Usually your first name, e.g. kofi">
-                    <input className={inputCls} value={username} onChange={(e) => setUsername(e.target.value)} required autoCapitalize="none" autoComplete="username" />
+                  <Field label="Password">
+                    <input className={inputCls} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
                   </Field>
                 </>
               ) : (
-                <Field label="Email">
-                  <input className={inputCls} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
-                </Field>
+                <>
+                  <Field
+                    label={tab === 'learner' ? 'Student code' : 'Teacher code'}
+                    hint={tab === 'learner' ? 'Your teacher or parent gives you this, e.g. SUNRISE-K7P2QM' : 'Your school gives you this. It is different from the student code.'}
+                  >
+                    <input
+                      className={`${inputCls} font-mono uppercase`}
+                      value={code}
+                      onChange={(e) => setCode(e.target.value)}
+                      required
+                      autoCapitalize="characters"
+                      autoComplete="off"
+                      placeholder="SUNRISE-K7P2QM"
+                    />
+                  </Field>
+                  <Field label="Your name" hint={tab === 'learner' ? 'Your first name (e.g. kofi), or the name your teacher gave you' : 'As your school added you, e.g. Mr Yaw Darko'}>
+                    <input className={inputCls} value={username} onChange={(e) => setUsername(e.target.value)} required autoComplete="username" />
+                  </Field>
+                </>
               )}
-              <Field label={tab === 'learner' ? 'Secret word' : 'Password'} hint={tab === 'learner' ? 'Like mango42. Forgot it? Your teacher or parent can give you a new one.' : undefined}>
-                <input className={inputCls} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
-              </Field>
               <ErrorNote error={error} />
               <Button className="w-full" size="lg" busy={busy}>
                 Sign in
@@ -123,9 +136,9 @@ export default function SignIn() {
                 </Link>
               </p>
             ) : tab === 'teacher' ? (
-              <p className="mt-4 text-sm text-muted">Teachers are added by their school. Use the link your school sent you to set your password.</p>
+              <p className="mt-4 text-sm text-muted">Your school adds you, then gives you the teacher code. No password needed.</p>
             ) : (
-              <p className="mt-4 text-sm text-muted">No code? Your school or parent adds you first, then gives you your code, username and secret word.</p>
+              <p className="mt-4 text-sm text-muted">No code? Your school or parent adds you first, then gives you the code.</p>
             )}
             {user ? (
               <p className="mt-2 text-sm text-muted">
@@ -164,7 +177,7 @@ export default function SignIn() {
                 ))}
               </div>
               <div className="mt-4 rounded-2xl border-2 border-dashed border-ink/20 p-3 text-xs text-muted">
-                Or sign in with a form: student <b>kofi</b>, school code <b>{personas[0]?.orgSlug}</b>, secret word <b>{DEMO_PASSWORD}</b>; teacher <b>adjoa@sunrise.demo</b>, password <b>{DEMO_PASSWORD}</b>.{' '}
+                Or sign in with a form: 🎒 student code <b>{personas[0]?.code}</b>, name <b>kofi</b>; 👩🏾‍🏫 teacher code <b>{personas[1]?.code}</b>, name <b>Ms Adjoa Boateng</b>; 🏫 school <b>kwame@sunrise.demo</b>, password <b>{DEMO_PASSWORD}</b>.{' '}
                 <button className="font-bold text-tomato underline" onClick={() => backend.reset?.().then(() => location.reload())}>
                   Reset demo data
                 </button>

@@ -121,21 +121,21 @@ const firestoreStore: Store = {
 
 const authAdmin: AuthAdmin = {
   async createUser(user) {
-    const rec = await auth.createUser({ displayName: user.displayName, email: user.email, password: user.password });
-    return rec.uid;
-  },
-  async setupLink(email) {
-    // Firebase makes the link but does not email it; the admin who added the person passes it on.
-    return auth.generatePasswordResetLink(email).catch((e) => {
-      logger.warn('setup link failed', e);
-      return null;
+    // Teachers and students have no email or password: they sign in with a code and their name.
+    const rec = await auth.createUser({
+      displayName: user.displayName,
+      ...(user.email ? { email: user.email } : {}),
+      ...(user.password ? { password: user.password } : {}),
     });
+    return rec.uid;
   },
   async setClaims(uid, claims) {
     await auth.setCustomUserClaims(uid, claims);
   },
-  async setPassword(uid, password) {
-    await auth.updateUser(uid, { password });
+  async customToken(uid) {
+    // The person's role is already stored on their account (setCustomUserClaims), so the token carries none of its own.
+    // Needs the "Service Account Token Creator" role on the functions' service account (see docs/SETUP.md).
+    return auth.createCustomToken(uid);
   },
   async revokeSessions(uid) {
     await auth.revokeRefreshTokens(uid);
@@ -183,7 +183,8 @@ export const startCheckout = callable('startCheckout');
 export const confirmPayment = callable('confirmPayment');
 export const grantAccess = callable('grantAccess');
 export const claimPlatformAdmin = callable('claimPlatformAdmin');
-export const resetLearnerPassword = callable('resetLearnerPassword');
+export const codeSignIn = callable('codeSignIn');
+export const rotateCode = callable('rotateCode');
 export const createMember = callable('createMember');
 export const createClass = callable('createClass');
 export const joinClass = callable('joinClass');

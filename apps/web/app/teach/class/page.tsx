@@ -9,6 +9,7 @@ import type {
   DecisionDoc,
   Doc,
   EnrolmentDoc,
+  MemberDoc,
   ProgressDoc,
   ProjectDoc,
   VentureDoc,
@@ -18,7 +19,7 @@ import { MEASURE_LABELS, netWorth, roundView } from '@funpath/sim';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { GamePreview } from '@/components/block-editor';
-import { AddLearner, ResetSecret } from '@/components/learner-accounts';
+import { AddLearner } from '@/components/learner-accounts';
 import { TeacherShell } from '@/components/shell';
 import { SitePreview, type SiteData } from '@/components/site-builder';
 import { Button, Card, Coins, dueLabel, Empty, ErrorNote, Field, inputCls, Pill, ProgressBar, Ring, timeAgo, Toast } from '@/components/ui';
@@ -108,10 +109,17 @@ function ClassView() {
 
 function Roster({ c }: { c: Ctx }) {
   const [adding, setAdding] = useState(false);
+  const s = useStaff();
   const rows = useData(
     async (b) => {
       const roster = await b.list<EnrolmentDoc>(`orgs/${c.orgId}/classes/${c.classId}/enrolments`, [['status', '==', 'active']]);
-      const withProgress = await Promise.all(roster.map(async (e) => ({ e, p: await b.get<ProgressDoc>(`orgs/${c.orgId}/progress/${e.id}`) })));
+      const withProgress = await Promise.all(
+        roster.map(async (e) => ({
+          e,
+          p: await b.get<ProgressDoc>(`orgs/${c.orgId}/progress/${e.id}`),
+          m: await b.get<MemberDoc>(`orgs/${c.orgId}/members/${e.id}`).catch(() => null),
+        })),
+      );
       return withProgress.sort((a, b) => (b.p?.xp ?? 0) - (a.p?.xp ?? 0));
     },
     [c.classId],
@@ -122,12 +130,16 @@ function Roster({ c }: { c: Ctx }) {
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted">
-          Learners join with the code <b className="text-ink">{c.cls.joinCode}</b>, or you can create accounts for them here.
+          Add a learner with just their name. They sign in as 🎒 Student with the student code{' '}
+          <b className="font-mono text-ink" data-testid="class-student-code">
+            {s?.studentCode ?? '…'}
+          </b>{' '}
+          and their name.
         </p>
         <Button onClick={() => setAdding((v) => !v)}>{adding ? 'Close' : '＋ Add learner'}</Button>
       </div>
       {adding ? <AddLearner centreId={c.cls.centreId} level={c.cls.level} classId={c.classId} title={`Add a learner to ${c.cls.name}`} /> : null}
-      {rows && rows.length === 0 ? <Empty emoji="🪑" title="No learners yet">Share the join code, or add learners above.</Empty> : null}
+      {rows && rows.length === 0 ? <Empty emoji="🪑" title="No learners yet">Add learners above: a name is all you need.</Empty> : null}
       <div className="overflow-x-auto rounded-[22px] border-2 border-ink bg-white">
         <table className="w-full text-left text-sm">
           <thead className="bg-sun-soft text-xs tracking-wider uppercase">
@@ -139,11 +151,11 @@ function Roster({ c }: { c: Ctx }) {
               <th className="px-4 py-3">Streak</th>
               <th className="px-4 py-3">Badges</th>
               <th className="px-4 py-3">Joined</th>
-              <th className="px-4 py-3">Sign-in</th>
+              <th className="px-4 py-3">Signs in as</th>
             </tr>
           </thead>
           <tbody>
-            {rows?.map(({ e, p }) => {
+            {rows?.map(({ e, p, m }) => {
               const lvl = levelFor(p?.xp ?? 0);
               const active = p?.streak.lastDay === today;
               return (
@@ -165,9 +177,7 @@ function Roster({ c }: { c: Ctx }) {
                   <td className="px-4 py-3">{p?.streak.days ? `🔥 ${p.streak.days}` : '—'}</td>
                   <td className="px-4 py-3">{p?.badges.length ? p.badges.length : '—'}</td>
                   <td className="px-4 py-3 text-muted">{e.data.via === 'code' ? '🔑 code' : '👩🏾‍🏫 added'}</td>
-                  <td className="px-4 py-3">
-                    <ResetSecret uid={e.id} name={e.data.displayName} />
-                  </td>
+                  <td className="px-4 py-3 font-mono text-xs">{m?.username ?? '—'}</td>
                 </tr>
               );
             })}
