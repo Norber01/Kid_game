@@ -31,8 +31,16 @@ jobs:
         run: pnpm test
       - name: Firestore rules tests (emulator)
         run: pnpm test:rules
-      - name: Build Cloud Functions
-        run: pnpm --filter functions build
+      - name: Whole-journey test (real Firebase mode on emulators)
+        run: |
+          pnpm --filter e2e-tests exec playwright install --with-deps chromium
+          pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-screenshots
+          path: tests/e2e/screenshots
+          retention-days: 7
       - name: Build web app (static export)
         run: pnpm --filter web build
         env:

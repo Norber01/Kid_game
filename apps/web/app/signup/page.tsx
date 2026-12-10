@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button, Card, ErrorNote, Field, inputCls, Logo } from '@/components/ui';
+import { getBackend } from '@/lib/backend';
 import { useSession } from '@/lib/session';
 
 const WORDS = ['centre', 'branch', 'school', 'club', 'campus', 'hub'];
@@ -27,10 +28,12 @@ export default function SignUp() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!backend) return;
     setBusy(true);
     setError(null);
     try {
+      // On a slow phone the sign-in code may still be loading: wait for it instead of ignoring the tap.
+      const backend = await getBackend();
+      await backend.ready();
       if (needsAccount) await backend.registerStaff(email, password, name);
       const r = await backend.call('signupOrg', {
         orgName,

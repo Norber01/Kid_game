@@ -20,7 +20,7 @@ export async function saveProject(ctx: Ctx, input: unknown) {
   const data = parse(
     z.object({
       orgId: z.string(),
-      projectId: z.string().optional(),
+      projectId: z.string().nullish().transform((v) => v ?? undefined),
       classId: z.string().nullable().default(null),
       type: z.enum(['game', 'website']),
       title: z.string().min(1).max(60),

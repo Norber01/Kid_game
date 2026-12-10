@@ -81,13 +81,21 @@ export async function createFirebaseBackend(): Promise<Backend> {
     } catch (e) {
       const err = e as { code?: string; message?: string };
       const code = (err.code ?? 'internal').replace(/^(functions|auth|firestore)\//, '');
+      const noMatch = 'That sign-in did not match. Check the details and try again.';
       const friendly: Record<string, string> = {
-        'invalid-credential': 'That sign-in did not match. Check and try again.',
+        'invalid-credential': noMatch,
+        'wrong-password': noMatch,
+        'user-not-found': noMatch,
+        'invalid-email': 'Check the email address (or the school code and username).',
+        'user-disabled': 'This account is switched off. Ask your teacher or admin.',
+        'network-request-failed': 'No internet connection. Check your data or Wi-Fi and try again.',
+        unavailable: 'No internet connection. Check your data or Wi-Fi and try again.',
         'too-many-requests': 'Too many tries. Wait a minute and try again.',
         'email-already-in-use': 'An account with that email already exists.',
         'weak-password': 'Use at least 8 characters for your password.',
       };
-      throw new BackendError(code, friendly[code] ?? err.message ?? 'Something went wrong.');
+      const raw = err.message ?? '';
+      throw new BackendError(code, friendly[code] ?? (raw && !raw.startsWith('Firebase:') ? raw : 'Something went wrong. Please try again.'));
     }
   };
 
@@ -120,7 +128,8 @@ export async function createFirebaseBackend(): Promise<Backend> {
       }
     },
     async call(name: HandlerName, input: unknown) {
-      const res = await wrap(httpsCallable(fns, name)(input));
+      // Firebase sends undefined fields as null; drop them so optional fields stay optional.
+      const res = await wrap(httpsCallable(fns, name)(input === undefined ? {} : JSON.parse(JSON.stringify(input))));
       if (name === 'signupOrg' || name === 'joinClass') await auth.currentUser?.getIdToken(true);
       changeListeners.forEach((cb) => cb());
       return res.data as never;

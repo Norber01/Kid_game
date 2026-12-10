@@ -108,7 +108,8 @@ describe('M4 done-when: server-graded quiz', () => {
     const start = await t.call(kofi, 'startQuiz', { orgId: t.orgId, quizId: CATALOG_QUIZ.id, classId: t.cls.classId });
     t.tick(60_000);
     await expectCode(t.call(kofi, 'submitQuiz', { orgId: t.orgId, quizId: CATALOG_QUIZ.id, attemptId: start.attemptId, answers: { q1: '15', percent: 100 } }), 'invalid-argument');
-    const again = await t.call(kofi, 'startQuiz', { orgId: t.orgId, quizId: CATALOG_QUIZ.id });
+    // Firebase delivers missing fields as null: practice mode must still work.
+    const again = await t.call(kofi, 'startQuiz', { orgId: t.orgId, quizId: CATALOG_QUIZ.id, classId: null });
     t.tick(30_000);
     const r = await t.call(kofi, 'submitQuiz', { orgId: t.orgId, quizId: CATALOG_QUIZ.id, attemptId: again.attemptId, answers: { q1: '15', q6: 12, q9: 15 } });
     expect(r.score).toBe(3);

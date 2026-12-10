@@ -50,8 +50,8 @@ export async function createBizChallenge(ctx: Ctx, input: unknown) {
     z.object({
       orgId: z.string(),
       classId: z.string(),
-      title: z.string().trim().min(1).max(80).optional(),
-      seed: z.string().max(64).optional(),
+      title: z.string().trim().min(1).max(80).nullish().transform((v) => v ?? undefined),
+      seed: z.string().max(64).nullish().transform((v) => v ?? undefined),
       rounds: z.number().int().min(6).max(10).default(8),
       startingCoins: z.number().int().min(50).max(500).default(100),
       sensitivityScale: z.number().min(0.5).max(2).default(1),
