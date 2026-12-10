@@ -71,6 +71,12 @@ export class MemoryAuth implements AuthAdmin {
     u.claims = claims;
   }
 
+  async setPassword(uid: string, password: string): Promise<void> {
+    const u = this.users[uid];
+    if (!u) throw new CoreError('not-found', 'No such user.');
+    u.password = password;
+  }
+
   async revokeSessions(uid: string): Promise<void> {
     const u = this.users[uid];
     if (u) u.revokedAt = Date.now();

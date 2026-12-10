@@ -5,13 +5,20 @@ rules_version = '2';
 // 2. Roles narrow access further (teacher -> own classes, centre admin -> own centre).
 // 3. Anything that changes a score, grade, XP, coins or membership is written by
 //    Cloud Functions only: clients are denied.
+// 4. Nothing inside an organisation is readable until it has paid (billing.paidUntil).
 service cloud.firestore {
   match /databases/{database}/documents {
 
     // ---------- helpers ----------
     function signedIn() { return request.auth != null; }
     function claims() { return request.auth.token; }
-    function inOrg(orgId) { return signedIn() && claims().orgId == orgId; }
+    // Belongs to the org, paid or not (only used for the org record and its payments).
+    function memberOf(orgId) { return signedIn() && claims().orgId == orgId; }
+    function orgPaid(orgId) {
+      return get(/databases/$(database)/documents/orgs/$(orgId)).data.get('billing', {}).get('paidUntil', 0) > request.time.toMillis();
+    }
+    function inOrg(orgId) { return memberOf(orgId) && orgPaid(orgId); }
+    function isPlatform() { return signedIn() && claims().role == 'superAdmin'; }
     function role() { return claims().role; }
     function isRole(orgId, r) { return inOrg(orgId) && role() == r; }
     function isStaff(orgId) { return inOrg(orgId) && role() in ['teacher', 'centreAdmin', 'orgAdmin']; }
@@ -74,8 +81,14 @@ service cloud.firestore {
 
     // ---------- tenant data ----------
     match /orgs/{orgId} {
-      allow read: if inOrg(orgId);
+      // Members always see their org record, so the app can tell them whether it is paid.
+      allow read: if memberOf(orgId) || isPlatform();
       allow write: if false;
+
+      match /payments/{ref} {
+        allow read: if (memberOf(orgId) && role() == 'orgAdmin') || isPlatform();
+        allow write: if false;
+      }
 
       match /centres/{centreId} {
         allow read: if inOrg(orgId);

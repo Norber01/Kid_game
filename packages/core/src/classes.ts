@@ -7,7 +7,7 @@ import type { AnnouncementDoc, AssignmentDoc, ClassDoc, EnrolmentDoc, MemberDoc 
 const CLASS_EMOJI = ['🦁', '🐘', '🦒', '🦜', '🐢', '🐬', '🦋', '🌻', '🚀', '⭐'];
 
 /** Learners read their own member doc to find their classes (no collection-group query needed). */
-async function addClassToMember(ctx: Ctx, orgId: string, uid: string, classId: string) {
+export async function addClassToMember(ctx: Ctx, orgId: string, uid: string, classId: string) {
   const m = await ctx.store.get<MemberDoc>(paths.member(orgId, uid));
   if (m && !(m.classIds ?? []).includes(classId)) await ctx.store.set(paths.member(orgId, uid), { ...m, classIds: [...(m.classIds ?? []), classId] });
 }
@@ -21,6 +21,17 @@ export async function createClass(ctx: Ctx, input: unknown) {
   if (caller.role !== 'orgAdmin' && !caller.centreIds.includes(data.centreId))
     throw new CoreError('permission-denied', 'You can only create classes in your own centre.');
 
+  return makeClass(ctx, data.orgId, {
+    centreId: data.centreId,
+    name: data.name,
+    level: data.level,
+    subjects: data.subjects,
+    teacherIds: caller.role === 'teacher' ? [caller.uid] : [],
+  });
+}
+
+/** Make a class with a fresh join code (also used for a family's home class). */
+export async function makeClass(ctx: Ctx, orgId: string, fields: Pick<ClassDoc, 'centreId' | 'name' | 'level' | 'subjects' | 'teacherIds'>) {
   let code = '';
   for (let i = 0; i < 10 && !code; i++) {
     const c = makeJoinCode(ctx.random);
@@ -30,18 +41,14 @@ export async function createClass(ctx: Ctx, input: unknown) {
 
   const classId = newId(ctx, 'k_');
   const cls: ClassDoc = {
-    centreId: data.centreId,
-    name: data.name,
-    level: data.level,
-    subjects: data.subjects,
-    teacherIds: caller.role === 'teacher' ? [caller.uid] : [],
+    ...fields,
     joinCode: code,
     archived: false,
     createdAt: ctx.now,
     emoji: CLASS_EMOJI[Math.floor(ctx.random() * CLASS_EMOJI.length)]!,
   };
-  await ctx.store.create(paths.class(data.orgId, classId), cls);
-  await ctx.store.create(joinCodePath(code), { orgId: data.orgId, classId });
+  await ctx.store.create(paths.class(orgId, classId), cls);
+  await ctx.store.create(joinCodePath(code), { orgId, classId });
   return { classId, joinCode: code };
 }
 

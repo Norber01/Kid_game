@@ -18,5 +18,7 @@ writeFileSync(
   join(out, 'package.json'),
   JSON.stringify({ name: 'funpath-functions', private: true, type: 'module', main: 'lib/index.js', engines: pkg.engines, dependencies: pkg.dependencies }, null, 2),
 );
+// Settings the functions read at runtime (not secrets: those live in Secret Manager).
+writeFileSync(join(out, '.env'), `PLATFORM_ADMIN_EMAILS=${(process.env.PLATFORM_ADMIN_EMAILS ?? '').replace(/[^A-Za-z0-9@._+,-]/g, '')}\n`);
 execSync('npm install --omit=dev --no-audit --no-fund --loglevel=error', { cwd: out, stdio: 'inherit' });
 console.log('Packed functions into', out);

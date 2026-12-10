@@ -19,7 +19,13 @@ const claims = {
   centreAdminA2: { orgId: A, role: 'centreAdmin', centreIds: ['ca2'] },
   kofi: { orgId: A, role: 'student', centreIds: ['ca1'] },
   ama: { orgId: A, role: 'student', centreIds: ['ca1'] },
+  adminU: { orgId: 'orgU', role: 'orgAdmin', centreIds: ['cu1'] },
+  teacherU: { orgId: 'orgU', role: 'teacher', centreIds: ['cu1'] },
+  pupilU: { orgId: 'orgU', role: 'student', centreIds: ['cu1'] },
+  team: { orgId: 'platform', role: 'superAdmin', centreIds: [] },
 };
+const PAID = { billing: { planId: 'school', paidUntil: Date.now() + 365 * 86_400_000, seats: 500 } };
+const UNPAID = { billing: { planId: null, paidUntil: 0, seats: 0 } };
 const as = (uid: keyof typeof claims) => env.authenticatedContext(uid, claims[uid]).firestore();
 
 beforeAll(async () => {
@@ -34,8 +40,14 @@ beforeEach(async () => {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
-    await setDoc(doc(db, `orgs/${A}`), { name: 'Sunrise' });
-    await setDoc(doc(db, `orgs/${B}`), { name: 'Other' });
+    await setDoc(doc(db, `orgs/${A}`), { name: 'Sunrise', ...PAID });
+    await setDoc(doc(db, `orgs/${B}`), { name: 'Other', ...PAID });
+    await setDoc(doc(db, 'orgs/orgU'), { name: 'Unpaid School', ...UNPAID });
+    await setDoc(doc(db, 'orgs/orgU/classes/ku'), { centreId: 'cu1', teacherIds: ['teacherU'], name: 'IT class' });
+    await setDoc(doc(db, 'orgs/orgU/classes/ku/enrolments/pupilU'), { displayName: 'Pupil', status: 'active' });
+    await setDoc(doc(db, 'orgs/orgU/quizzes/q1'), { title: 'Quiz' });
+    await setDoc(doc(db, 'orgs/orgU/payments/pay1'), { status: 'pending', planId: 'school' });
+    await setDoc(doc(db, `orgs/${A}/payments/pay2`), { status: 'paid', planId: 'school' });
     await setDoc(doc(db, `orgs/${A}/classes/k1`), { centreId: 'ca1', teacherIds: ['teacherA'], name: 'JHS1', level: 'JHS1', subjects: ['Maths'], joinCode: 'ABC234' });
     await setDoc(doc(db, `orgs/${B}/classes/kb`), { centreId: 'cb1', teacherIds: [], name: 'B class' });
     await setDoc(doc(db, `orgs/${A}/classes/k1/enrolments/kofi`), { displayName: 'Kofi', status: 'active' });
@@ -139,5 +151,32 @@ describe('teacher reports (list queries, as the dashboards run them)', () => {
     await assertFails(getDocs(collection(as('otherTeacherA'), `orgs/${A}/classes/k1/results`)));
     await assertFails(getDocs(collection(as('kofi'), `orgs/${A}/classes/k1/results`)));
     await assertFails(getDocs(query(collection(as('otherTeacherA'), `orgs/${A}/projects`), where('classId', '==', 'k1'))));
+  });
+});
+
+describe('paying for FuNPath', () => {
+  it("an unpaid school's teachers and learners read nothing inside it", async () => {
+    await assertFails(getDoc(doc(as('teacherU'), 'orgs/orgU/classes/ku')));
+    await assertFails(getDoc(doc(as('pupilU'), 'orgs/orgU/classes/ku')));
+    await assertFails(getDoc(doc(as('pupilU'), 'orgs/orgU/quizzes/q1')));
+    await assertFails(getDoc(doc(as('adminU'), 'orgs/orgU/classes/ku')));
+  });
+  it('members can still read the org record, to see it is unpaid', async () => {
+    await assertSucceeds(getDoc(doc(as('pupilU'), 'orgs/orgU')));
+    await assertSucceeds(getDoc(doc(as('adminU'), 'orgs/orgU')));
+  });
+  it('only the admin (and FuNPath staff) see payments', async () => {
+    await assertSucceeds(getDoc(doc(as('adminU'), 'orgs/orgU/payments/pay1')));
+    await assertFails(getDoc(doc(as('teacherU'), 'orgs/orgU/payments/pay1')));
+    await assertFails(getDoc(doc(as('adminB'), `orgs/${A}/payments/pay2`)));
+    await assertSucceeds(getDocs(collection(as('team'), 'orgs/orgU/payments')));
+    await assertFails(setDoc(doc(as('adminU'), 'orgs/orgU/payments/fake'), { status: 'paid' }));
+  });
+  it('nobody can mark their own org as paid', async () => {
+    await assertFails(updateDoc(doc(as('adminU'), 'orgs/orgU'), { 'billing.paidUntil': Date.now() + 1e12 }));
+  });
+  it('FuNPath staff can list organisations; school admins cannot', async () => {
+    await assertSucceeds(getDocs(collection(as('team'), 'orgs')));
+    await assertFails(getDocs(collection(as('adminA'), 'orgs')));
   });
 });

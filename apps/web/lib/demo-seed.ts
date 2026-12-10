@@ -3,21 +3,37 @@
  * app would: an org with two branches, staff, classes, learners, and a few
  * days of activity, so every dashboard has something to show.
  */
-import { handlers, type Ctx, type HandlerName, type MemoryAuth, type MemoryStore } from '@funpath/core';
+import { handlers, testGateway, type Ctx, type HandlerName, type MemoryAuth, type MemoryStore } from '@funpath/core';
 import { CATALOG_LESSONS, CATALOG_QUIZZES, mathRaceProblems, typingWords } from '@funpath/shared';
 import { createRng, roundView, type Decision } from '@funpath/sim';
 import type { Persona } from './backend';
 
 export const DEMO_PASSWORD = 'funpath123';
+export const DEMO_STAFF_EMAIL = 'team@funpath.demo';
 
 export async function seedDemoWorld(store: MemoryStore, auth: MemoryAuth) {
   const rng = createRng('sunrise-demo-world');
   let now = Date.now() - 4 * 86_400_000;
-  const ctx = (uid: string | null): Ctx => ({ uid, claims: uid ? auth.users[uid]?.claims ?? null : null, now, store, auth, random: rng });
+  const ctx = (uid: string | null): Ctx => ({
+    uid,
+    claims: uid ? auth.users[uid]?.claims ?? null : null,
+    now,
+    store,
+    auth,
+    random: rng,
+    email: uid ? auth.users[uid]?.email : undefined,
+    emailVerified: true,
+    platformAdmins: [DEMO_STAFF_EMAIL],
+    payments: testGateway('/pay/'),
+  });
   const call = <N extends HandlerName>(uid: string, name: N, input: unknown) =>
     handlers[name](ctx(uid), input) as ReturnType<(typeof handlers)[N]>;
   const tick = (ms: number) => (now += ms);
   const setPassword = (uid: string) => (auth.users[uid]!.password = DEMO_PASSWORD);
+  const pay = async (admin: string, orgId: string, planId: string) => {
+    const c = await call(admin, 'startCheckout', { orgId, planId, callbackUrl: 'https://demo.funpath.app/admin/billing/' });
+    await call(admin, 'confirmPayment', { orgId, reference: c.reference });
+  };
 
   // --- Organisation and staff ---
   const owner = await auth.createUser({ displayName: 'Mr Kwame Mensah', email: 'kwame@sunrise.demo', password: DEMO_PASSWORD });
@@ -33,6 +49,7 @@ export async function seedDemoWorld(store: MemoryStore, auth: MemoryAuth) {
   });
   const { orgId } = org;
   const [accra, kumasi] = org.centreIds as [string, string];
+  await pay(owner, orgId, 'school');
 
   const centreAdmin = (await call(owner, 'createMember', { orgId, role: 'centreAdmin', centreIds: [accra], displayName: 'Mrs Abena Owusu', email: 'abena@sunrise.demo' })).uid;
   const adjoa = (await call(centreAdmin, 'createMember', { orgId, role: 'teacher', centreIds: [accra], displayName: 'Ms Adjoa Boateng', email: 'adjoa@sunrise.demo' })).uid;
@@ -164,6 +181,33 @@ export async function seedDemoWorld(store: MemoryStore, auth: MemoryAuth) {
 
   await handlers.refreshRollup(ctx(owner), { orgId });
 
+  // --- A family: a parent paid for two children at home ---
+  const mum = await auth.createUser({ displayName: 'Mrs Efua Asante', email: 'efua@family.demo', password: DEMO_PASSWORD });
+  const fam = await call(mum, 'signupOrg', { kind: 'family', orgName: 'Asante Family', country: 'GH', adminDisplayName: 'Mrs Efua Asante' });
+  await pay(mum, fam.orgId, 'family');
+  const kids: string[] = [];
+  for (const [name, year] of [['Nhyira', 2016], ['Kobby', 2018]] as const) {
+    const r = await call(mum, 'createMember', {
+      orgId: fam.orgId, role: 'student', centreIds: fam.centreIds, displayName: name, username: name.toLowerCase(),
+      learner: { legalName: `${name} Asante`, birthYear: year, level: 'P4', guardianContact: 'Mrs Efua Asante', consentRecorded: true },
+    });
+    setPassword(r.uid);
+    kids.push(r.uid);
+  }
+  const lesson = CATALOG_LESSONS[0]!;
+  await call(kids[0]!, 'completeLesson', {
+    orgId: fam.orgId, lessonId: lesson.id,
+    checkAnswers: Object.fromEntries(lesson.blocks.filter((b) => b.type === 'check').map((b) => [b.id, b.answer])),
+  });
+
+  // --- A school that signed up but has not paid: everyone but the head is locked out ---
+  const head = await auth.createUser({ displayName: 'Mr Elikem Agbo', email: 'head@hilltop.demo', password: DEMO_PASSWORD });
+  const hill = await call(head, 'signupOrg', { orgName: 'Hilltop Academy', country: 'GH', centres: [{ name: 'Main campus', region: 'Volta' }], adminDisplayName: 'Mr Elikem Agbo' });
+
+  // --- The FuNPath team, who can open a school after a cash payment ---
+  const team = await auth.createUser({ displayName: 'FuNPath Team', email: DEMO_STAFF_EMAIL, password: DEMO_PASSWORD });
+  await call(team, 'claimPlatformAdmin', {});
+
   const personas: Persona[] = [
     { uid: kofi, displayName: 'Kofi', role: 'Student · JHS1 Bluebirds', emoji: '🧒🏾', blurb: 'Lessons, quizzes, games and his tomato business.' },
     { uid: adjoa, displayName: 'Ms Adjoa Boateng', role: 'Teacher · Accra Central', emoji: '👩🏾‍🏫', blurb: 'Runs the class, Business World and project reviews.' },
@@ -171,6 +215,13 @@ export async function seedDemoWorld(store: MemoryStore, auth: MemoryAuth) {
     { uid: owner, displayName: 'Mr Kwame Mensah', role: 'Org admin · Sunrise Learning Hub', emoji: '👨🏾‍💼', blurb: 'Compares branches and manages the whole organisation.' },
   ];
   const orgSlug = (await store.get<{ slug: string }>(`orgs/${orgId}`))!.slug;
+  personas.forEach((p) => (p.orgSlug = orgSlug));
+  personas.push(
+    { uid: mum, displayName: 'Mrs Efua Asante', role: 'Parent · Asante Family', emoji: '👩🏾‍👧🏾', blurb: 'Paid the family plan and added her two children.', orgSlug: fam.slug },
+    { uid: kids[0]!, displayName: 'Nhyira', role: 'Child · Asante Family', emoji: '👧🏾', blurb: 'Learns at home with the family code.', orgSlug: fam.slug },
+    { uid: head, displayName: 'Mr Elikem Agbo', role: 'Head · Hilltop Academy (not paid)', emoji: '🔒', blurb: 'Signed up but has not paid: only the billing page opens.', orgSlug: hill.slug },
+    { uid: team, displayName: 'FuNPath Team', role: 'Platform staff', emoji: '🛡️', blurb: 'Sees every school and opens one after a cash payment.' },
+  );
   return { personas, orgSlug, orgId };
 }
 

@@ -54,13 +54,34 @@ const id = z.string().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/);
 const name = z.string().trim().min(1).max(80);
 
 export const SignupOrgInput = z.object({
+  /** A school (or any learning group) or a family paying for its own children. */
+  kind: z.enum(['school', 'family']).default('school'),
   orgName: name,
   centreWord: z.string().trim().min(1).max(20).default('centre'),
   country: z.string().length(2),
   educationSystemId: id.default('ghana'),
-  centres: z.array(z.object({ name, region: z.string().trim().max(60) })).min(1).max(20),
+  /** Families get a single "Home" centre made for them. */
+  centres: z.array(z.object({ name, region: z.string().trim().max(60) })).max(20).default([]),
   adminDisplayName: name,
 });
+
+export const StartCheckoutInput = z.object({
+  orgId: id,
+  planId: id,
+  /** Where the payment page sends the payer back to (our billing page). */
+  callbackUrl: z.string().url().max(300),
+});
+
+export const ConfirmPaymentInput = z.object({ orgId: id, reference: id });
+
+export const GrantAccessInput = z.object({
+  orgId: id,
+  planId: id,
+  months: z.number().int().min(1).max(36),
+  note: z.string().trim().max(200).default(''),
+});
+
+export const ResetLearnerPasswordInput = z.object({ orgId: id, uid: id });
 
 export const CreateMemberInput = z.object({
   orgId: id,

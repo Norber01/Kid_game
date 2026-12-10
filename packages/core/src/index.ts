@@ -1,4 +1,5 @@
-import { createMember, signupOrg } from './accounts';
+import { createMember, resetLearnerPassword, signupOrg } from './accounts';
+import { claimPlatformAdmin, confirmPayment, grantAccess, requirePaidOrg, startCheckout } from './billing';
 import { refreshRollup } from './analytics';
 import { advanceRound, auditVentures, createBizChallenge, submitDecision } from './business';
 import { archiveClass, assignTeacher, createAssignment, createClass, enrolLearner, joinClass, postAnnouncement } from './classes';
@@ -9,43 +10,63 @@ import type { Ctx } from './store';
 export * from './store';
 export * from './types';
 export * from './memory';
+export { testGateway } from './payments';
 export { buildRollup } from './analytics';
 export { pseudonymFor, dayKey } from './guards';
 export { REACTIONS } from './studio';
 export { emptyProgress } from './accounts';
+export { applyVerifiedPayment, requirePaidOrg, PLATFORM_ORG } from './billing';
+
+type Handler = (ctx: Ctx, input: unknown) => Promise<unknown>;
+
+/** Nothing works for an organisation's people until it has paid. */
+const paid =
+  <H extends Handler>(h: H) =>
+  async (ctx: Ctx, input: unknown): Promise<Awaited<ReturnType<H>>> => {
+    await requirePaidOrg(ctx);
+    return (await h(ctx, input)) as Awaited<ReturnType<H>>;
+  };
 
 /**
  * Every trusted action, by callable name. Cloud Functions export one callable
  * per entry; the demo backend calls the same handlers in the browser.
+ * Only signing up and paying work before an organisation has paid.
  */
 export const handlers = {
+  // open to unpaid organisations
   signupOrg,
-  createMember,
-  createClass,
-  joinClass,
-  enrolLearner,
-  assignTeacher,
-  postAnnouncement,
-  createAssignment,
-  archiveClass,
-  completeLesson,
-  startQuiz,
-  submitQuiz,
-  saveQuiz,
-  startGame,
-  submitGame,
-  createBizChallenge,
-  submitDecision,
-  advanceRound,
-  auditVentures,
-  saveProject,
-  submitProject,
-  reviewProject,
-  react,
-  reportItem,
-  hideItem,
-  refreshRollup,
-} satisfies Record<string, (ctx: Ctx, input: unknown) => Promise<unknown>>;
+  startCheckout,
+  confirmPayment,
+  grantAccess,
+  claimPlatformAdmin,
+  // paid organisations only
+  createMember: paid(createMember),
+  resetLearnerPassword: paid(resetLearnerPassword),
+  createClass: paid(createClass),
+  joinClass: paid(joinClass),
+  enrolLearner: paid(enrolLearner),
+  assignTeacher: paid(assignTeacher),
+  postAnnouncement: paid(postAnnouncement),
+  createAssignment: paid(createAssignment),
+  archiveClass: paid(archiveClass),
+  completeLesson: paid(completeLesson),
+  startQuiz: paid(startQuiz),
+  submitQuiz: paid(submitQuiz),
+  saveQuiz: paid(saveQuiz),
+  startGame: paid(startGame),
+  submitGame: paid(submitGame),
+  createBizChallenge: paid(createBizChallenge),
+  submitDecision: paid(submitDecision),
+  advanceRound: paid(advanceRound),
+  auditVentures: paid(auditVentures),
+  saveProject: paid(saveProject),
+  submitProject: paid(submitProject),
+  reviewProject: paid(reviewProject),
+  react: paid(react),
+  reportItem: paid(reportItem),
+  hideItem: paid(hideItem),
+  refreshRollup: paid(refreshRollup),
+} satisfies Record<string, Handler>;
 
 export type Handlers = typeof handlers;
 export type HandlerName = keyof Handlers;
