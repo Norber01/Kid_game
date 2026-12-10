@@ -6,6 +6,12 @@ import type { AnnouncementDoc, AssignmentDoc, ClassDoc, EnrolmentDoc, MemberDoc 
 
 const CLASS_EMOJI = ['🦁', '🐘', '🦒', '🦜', '🐢', '🐬', '🦋', '🌻', '🚀', '⭐'];
 
+/** Learners read their own member doc to find their classes (no collection-group query needed). */
+async function addClassToMember(ctx: Ctx, orgId: string, uid: string, classId: string) {
+  const m = await ctx.store.get<MemberDoc>(paths.member(orgId, uid));
+  if (m && !(m.classIds ?? []).includes(classId)) await ctx.store.set(paths.member(orgId, uid), { ...m, classIds: [...(m.classIds ?? []), classId] });
+}
+
 /** Join codes are indexed globally so a learner can join without knowing the org id. */
 const joinCodePath = (code: string) => `joinCodes/${code}`;
 
@@ -59,6 +65,7 @@ export async function joinClass(ctx: Ctx, input: unknown) {
   const path = paths.enrolment(target.orgId, target.classId, caller.uid);
   if (await ctx.store.get(path)) return { orgId: target.orgId, classId: target.classId, className: cls.name, alreadyJoined: true };
   await ctx.store.create(path, enrolment);
+  await addClassToMember(ctx, target.orgId, caller.uid, target.classId);
   return { orgId: target.orgId, classId: target.classId, className: cls.name, alreadyJoined: false };
 }
 
@@ -70,6 +77,7 @@ export async function enrolLearner(ctx: Ctx, input: unknown) {
   if (!member || member.role !== 'student') throw new CoreError('not-found', 'Learner not found in this organisation.');
   const enrolment: EnrolmentDoc = { displayName: member.displayName, joinedAt: ctx.now, status: 'active', via: 'teacher' };
   await ctx.store.set(paths.enrolment(data.orgId, data.classId, data.uid), enrolment);
+  await addClassToMember(ctx, data.orgId, data.uid, data.classId);
   return { ok: true };
 }
 

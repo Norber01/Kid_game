@@ -1,6 +1,5 @@
 import {
-  CATALOG_QUIZ,
-  CATALOG_QUIZ_KEYS,
+  CATALOG_QUIZZES,
   CreateMemberInput,
   SignupOrgInput,
   ageBand,
@@ -76,9 +75,11 @@ export async function signupOrg(ctx: Ctx, input: unknown) {
   const user: UserDoc = { displayName: data.adminDisplayName, accountType: 'staff', defaultOrgId: orgId, ageBand: 'adult', createdAt: ctx.now };
   await ctx.store.set(paths.user(uid), user);
 
-  // Every org starts with the platform's starter quiz so teachers can assign it on day one.
-  await ctx.store.set(paths.quiz(orgId, CATALOG_QUIZ.id), CATALOG_QUIZ);
-  await ctx.store.set(paths.quizKeys(orgId, CATALOG_QUIZ.id), { keys: CATALOG_QUIZ_KEYS });
+  // Every org starts with the platform's starter quiz bank so teachers can assign it on day one.
+  for (const { quiz, keys } of CATALOG_QUIZZES) {
+    await ctx.store.set(paths.quiz(orgId, quiz.id), quiz);
+    await ctx.store.set(paths.quizKeys(orgId, quiz.id), { keys });
+  }
 
   const claims: FunpathClaims = { orgId, role: 'orgAdmin', centreIds };
   await ctx.auth.setClaims(uid, claims);

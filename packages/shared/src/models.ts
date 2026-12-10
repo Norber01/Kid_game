@@ -139,7 +139,14 @@ export type LessonBlock =
   | { type: 'text'; text: string }
   | { type: 'image'; r2Key: string; alt: string; emoji?: string }
   | { type: 'video'; url: string; title: string }
-  | { type: 'check'; id: string; prompt: string; options: string[]; answer: string; explain: string };
+  | { type: 'check'; id: string; prompt: string; options: string[]; answer: string; explain: string }
+  | { type: 'tip'; emoji: string; text: string }
+  /** Fun activities: instant feedback in the browser, low stakes, no XP of their own. */
+  | { type: 'match'; id: string; prompt: string; pairs: [string, string][] }
+  | { type: 'order'; id: string; prompt: string; items: string[] }
+  | { type: 'sort'; id: string; prompt: string; bins: [string, string]; items: { text: string; bin: 0 | 1 }[] }
+  | { type: 'fill'; id: string; prompt: string; answer: string; accept?: string[]; hint: string }
+  | { type: 'flashcards'; cards: { front: string; back: string }[] };
 
 export interface Lesson {
   id: string;

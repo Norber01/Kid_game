@@ -34,6 +34,8 @@ export interface MemberDoc {
   status: 'active' | 'suspended';
   displayName: string;
   username?: string;
+  /** Classes a learner is enrolled in (maintained by functions). */
+  classIds?: string[];
   createdAt: number;
   createdBy: string;
 }

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CATALOG_LESSONS,
   CATALOG_QUIZ,
+  CATALOG_QUIZZES,
   CATALOG_QUIZ_KEYS,
   GameRejected,
   GradingError,
@@ -117,5 +119,35 @@ describe('Game Zone: server-validated scores', () => {
     const r = scoreWordHunter('s3', 2, [{ cells: cells!, t: 3000 }]);
     expect(r.correct).toBe(1);
     expect(() => scoreWordHunter('s3', 2, [{ cells: [[0, 0], [2, 3]], t: 3000 }])).toThrow(GameRejected);
+  });
+});
+
+
+
+describe('catalog content', () => {
+  it('has many lessons and quizzes', () => {
+    expect(CATALOG_LESSONS.length).toBeGreaterThanOrEqual(15);
+    expect(CATALOG_QUIZZES.length).toBeGreaterThanOrEqual(12);
+  });
+  it('every quiz is answerable: grading its own keys scores 100%', () => {
+    for (const { quiz, keys } of CATALOG_QUIZZES) {
+      const answers = Object.fromEntries(quiz.questions.map((q) => [q.id, keys[q.id]!.answer]));
+      const r = gradeQuiz(quiz, keys, answers);
+      expect(r.percent, quiz.id).toBe(100);
+      for (const q of quiz.questions) {
+        if (q.options && q.type !== 'multi') expect(q.options, `${quiz.id}/${q.id}`).toContain(keys[q.id]!.answer);
+      }
+    }
+  });
+  it('every lesson activity is consistent', () => {
+    const ids = new Set<string>();
+    for (const l of CATALOG_LESSONS) {
+      expect(ids.has(l.id)).toBe(false);
+      ids.add(l.id);
+      for (const b of l.blocks) {
+        if (b.type === 'check') expect(b.options).toContain(b.answer);
+        if (b.type === 'match') expect(new Set(b.pairs.map((p) => p[1])).size).toBe(b.pairs.length);
+      }
+    }
   });
 });
