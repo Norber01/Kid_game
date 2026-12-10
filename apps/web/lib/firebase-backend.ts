@@ -1,0 +1,153 @@
+/**
+ * Production backend: Firebase Auth for sign-in, Firestore for reads
+ * (security rules decide what each user may see), Cloud Functions for every
+ * write that matters. Only the public web config ships to the browser.
+ */
+import { initializeApp } from 'firebase/app';
+import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
+import {
+  connectAuthEmulator,
+  createUserWithEmailAndPassword,
+  getAuth,
+  onIdTokenChanged,
+  signInWithEmailAndPassword,
+  signOut,
+  updateProfile,
+  type User,
+} from 'firebase/auth';
+import {
+  collection,
+  connectFirestoreEmulator,
+  doc,
+  getDoc,
+  getDocs,
+  initializeFirestore,
+  persistentLocalCache,
+  query,
+  where as fsWhere,
+} from 'firebase/firestore';
+import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
+import { learnerEmail, type HandlerName, type Where } from '@funpath/core';
+import type { FunpathClaims } from '@funpath/shared';
+import { BackendError, type Backend, type SessionUser } from './backend';
+
+export async function createFirebaseBackend(): Promise<Backend> {
+  const app = initializeApp({
+    apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+    authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+    projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+    appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  });
+  const emulators = process.env.NEXT_PUBLIC_USE_EMULATORS === 'true';
+  if (!emulators && process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY) {
+    initializeAppCheck(app, { provider: new ReCaptchaV3Provider(process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
+  }
+  const auth = getAuth(app);
+  // Offline persistence for reads: lessons and dashboards work on weak connections.
+  const db = initializeFirestore(app, { localCache: persistentLocalCache() });
+  const fns = getFunctions(app, 'europe-west1');
+  if (emulators) {
+    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+    connectFirestoreEmulator(db, '127.0.0.1', 8080);
+    connectFunctionsEmulator(fns, '127.0.0.1', 5001);
+  }
+
+  let current: SessionUser | null = null;
+  const authListeners = new Set<(u: SessionUser | null) => void>();
+  const changeListeners = new Set<() => void>();
+
+  const toSession = async (u: User | null): Promise<SessionUser | null> => {
+    if (!u) return null;
+    const token = await u.getIdTokenResult();
+    const c = token.claims as Partial<FunpathClaims>;
+    return {
+      uid: u.uid,
+      displayName: u.displayName ?? u.email ?? 'User',
+      claims: c.orgId && c.role ? { orgId: c.orgId, role: c.role, centreIds: c.centreIds ?? [] } : null,
+    };
+  };
+
+  let resolveReady: () => void;
+  const readyPromise = new Promise<void>((r) => (resolveReady = r));
+  onIdTokenChanged(auth, async (u) => {
+    current = await toSession(u);
+    authListeners.forEach((cb) => cb(current));
+    resolveReady();
+  });
+
+  const wrap = async <T>(p: Promise<T>): Promise<T> => {
+    try {
+      return await p;
+    } catch (e) {
+      const err = e as { code?: string; message?: string };
+      const code = (err.code ?? 'internal').replace(/^(functions|auth|firestore)\//, '');
+      const friendly: Record<string, string> = {
+        'invalid-credential': 'That sign-in did not match. Check and try again.',
+        'too-many-requests': 'Too many tries. Wait a minute and try again.',
+        'email-already-in-use': 'An account with that email already exists.',
+        'weak-password': 'Use at least 8 characters for your password.',
+      };
+      throw new BackendError(code, friendly[code] ?? err.message ?? 'Something went wrong.');
+    }
+  };
+
+  return {
+    mode: 'firebase',
+    ready: () => readyPromise,
+    currentUser: () => current,
+    onAuth(cb) {
+      authListeners.add(cb);
+      return () => authListeners.delete(cb);
+    },
+    async signInStaff(email, password) {
+      await wrap(signInWithEmailAndPassword(auth, email, password));
+    },
+    async signInLearner(orgSlug, username, password) {
+      await wrap(signInWithEmailAndPassword(auth, learnerEmail(username.trim().toLowerCase(), orgSlug.trim().toLowerCase()), password));
+    },
+    async registerStaff(email, password, displayName) {
+      const cred = await wrap(createUserWithEmailAndPassword(auth, email, password));
+      await updateProfile(cred.user, { displayName });
+    },
+    async signOut() {
+      await signOut(auth);
+    },
+    async refreshClaims() {
+      if (auth.currentUser) {
+        await auth.currentUser.getIdToken(true);
+        current = await toSession(auth.currentUser);
+        authListeners.forEach((cb) => cb(current));
+      }
+    },
+    async call(name: HandlerName, input: unknown) {
+      const res = await wrap(httpsCallable(fns, name)(input));
+      if (name === 'signupOrg' || name === 'joinClass') await auth.currentUser?.getIdToken(true);
+      changeListeners.forEach((cb) => cb());
+      return res.data as never;
+    },
+    async get<T>(path: string) {
+      try {
+        const snap = await getDoc(doc(db, path));
+        return snap.exists() ? (snap.data() as T) : null;
+      } catch (e) {
+        // Rules deny reads of documents the user may not see: treat as absent.
+        if ((e as { code?: string }).code === 'permission-denied') return null;
+        throw e;
+      }
+    },
+    async list<T>(col: string, where: Where[] = []) {
+      try {
+        const q = query(collection(db, col), ...where.map(([f, op, v]) => fsWhere(f, op, v)));
+        const snap = await getDocs(q);
+        return snap.docs.map((d) => ({ id: d.id, path: d.ref.path, data: d.data() as T }));
+      } catch (e) {
+        if ((e as { code?: string }).code === 'permission-denied') return [];
+        throw e;
+      }
+    },
+    onChange(cb) {
+      changeListeners.add(cb);
+      return () => changeListeners.delete(cb);
+    },
+  };
+}
