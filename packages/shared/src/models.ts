@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ROLES } from './roles';
+import { GAME_IDS } from './games';
 
 /** Ghana's ordered levels; organisations elsewhere add their own system. */
 export const GHANA_LEVELS = [
@@ -134,7 +135,7 @@ export const SubmitDecisionInput = z.object({
 
 export const SubmitGameInput = z.object({
   orgId: id,
-  gameId: z.enum(['math-race', 'typing-ninja', 'word-hunter']),
+  gameId: z.enum(GAME_IDS),
   sessionId: id,
   level: z.number().int().min(1).max(10),
   moves: z.array(z.unknown()).max(500),

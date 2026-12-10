@@ -5,3 +5,5 @@ export * from './xp';
 export * from './games';
 export * from './content';
 export * from './plans';
+export * from './games-more';
+export * from './game-score';

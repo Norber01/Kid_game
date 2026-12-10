@@ -207,6 +207,12 @@ export const GAMES = [
   { id: 'math-race', name: 'Math Race', emoji: '🏎️', subject: 'Maths', blurb: 'Answer sums to speed your car past the finish line.' },
   { id: 'typing-ninja', name: 'Typing Ninja', emoji: '🥷', subject: 'ICT', blurb: 'Slice falling words by typing them before they land.' },
   { id: 'word-hunter', name: 'Word Hunter', emoji: '🔎', subject: 'English', blurb: 'Find hidden words in the letter grid.' },
+  { id: 'pizza-fractions', name: 'Pizza Fractions', emoji: '🍕', subject: 'Maths', blurb: 'Top the right number of slices for each hungry customer.' },
+  { id: 'word-builder', name: 'Word Builder', emoji: '🔤', subject: 'English', blurb: 'Hear the word, see the picture, build it letter by letter.' },
+  { id: 'robot-coder', name: 'Code the Robot', emoji: '🤖', subject: 'ICT', blurb: 'Snap blocks together to steer the robot to its battery.' },
+  { id: 'memory-match', name: 'Memory Match', emoji: '🃏', subject: 'Science', blurb: 'Flip cards to pair pictures, words and facts.' },
 ] as const;
+
+export const GAME_IDS = GAMES.map((g) => g.id) as unknown as readonly [GameId, ...GameId[]];
 
 export type GameId = (typeof GAMES)[number]['id'];

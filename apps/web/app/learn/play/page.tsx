@@ -3,6 +3,10 @@
 import {
   GAME_SECONDS,
   GAMES,
+  MEMORY_SECONDS,
+  PIZZA_SECONDS,
+  ROBOT_SECONDS,
+  WORD_BUILDER_SECONDS,
   mathRaceProblems,
   typingWords,
   wordHunterGrid,
@@ -12,10 +16,19 @@ import {
 } from '@funpath/shared';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { MemoryMatch, PizzaFractions, RobotCoder, WordBuilder } from '@/components/games-more';
 import { LearnerShell } from '@/components/shell';
 import { Button, Confetti, ErrorNote, LinkButton } from '@/components/ui';
 import { useLearner } from '@/lib/learner';
 import { useParam, useSession } from '@/lib/session';
+
+const SECONDS: Record<string, number> = {
+  'word-hunter': GAME_SECONDS * 2,
+  'pizza-fractions': PIZZA_SECONDS,
+  'word-builder': WORD_BUILDER_SECONDS,
+  'robot-coder': ROBOT_SECONDS,
+  'memory-match': MEMORY_SECONDS,
+};
 
 type Session = { sessionId: string; seed: string; level: number };
 type Result = { score: number; correct: number; answered: number; xp: number; newBadges: string[] };
@@ -95,6 +108,10 @@ function Play() {
         {game.id === 'math-race' ? <MathRace s={session} onFinish={finish} /> : null}
         {game.id === 'typing-ninja' ? <TypingNinja s={session} onFinish={finish} /> : null}
         {game.id === 'word-hunter' ? <WordHunter s={session} onFinish={finish} /> : null}
+        {game.id === 'pizza-fractions' ? <PizzaFractions s={session} onFinish={finish} /> : null}
+        {game.id === 'word-builder' ? <WordBuilder s={session} onFinish={finish} /> : null}
+        {game.id === 'robot-coder' ? <RobotCoder s={session} onFinish={finish} /> : null}
+        {game.id === 'memory-match' ? <MemoryMatch s={session} onFinish={finish} /> : null}
       </div>
     );
   }
@@ -140,7 +157,7 @@ function Play() {
           </LinkButton>
         ) : null}
       </div>
-      <p className="mt-4 text-sm text-muted">⏱ {game.id === 'word-hunter' ? GAME_SECONDS * 2 : GAME_SECONDS} seconds per round.</p>
+      <p className="mt-4 text-sm text-muted">⏱ {SECONDS[game.id] ?? GAME_SECONDS} seconds per round.</p>
     </div>
   );
 }
