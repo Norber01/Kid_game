@@ -3,9 +3,9 @@
 import type { MemberDoc } from '@funpath/core';
 import { creatableRoles, ROLE_LABELS, type Role } from '@funpath/shared';
 import { useState } from 'react';
-import { AddLearner, ResetSecret } from '@/components/learner-accounts';
+import { AddLearner, CodesPanel, LoginCard } from '@/components/learner-accounts';
 import { AdminShell } from '@/components/shell';
-import { Button, Card, ErrorNote, Field, inputCls, Pill, SectionTitle, timeAgo, Toast } from '@/components/ui';
+import { Button, Card, ErrorNote, Field, inputCls, Pill, SectionTitle, timeAgo } from '@/components/ui';
 import { useList, useSession } from '@/lib/session';
 import { attempt, myCentres, useStaff } from '@/lib/staff';
 
@@ -24,7 +24,6 @@ function People() {
   const members = useList<MemberDoc>(s ? `orgs/${s.orgId}/members` : null);
   const [filter, setFilter] = useState<Role | 'all'>('all');
   const [adding, setAdding] = useState<'staff' | 'learner' | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
   if (!s) return null;
   const isOrg = s.role === 'orgAdmin';
   const family = s.org?.kind === 'family';
@@ -43,35 +42,20 @@ function People() {
           </Button>
           {family ? null : (
             <Button tone="white" onClick={() => setAdding(adding === 'staff' ? null : 'staff')}>
-              {adding === 'staff' ? 'Close' : '＋ Add staff'}
+              {adding === 'staff' ? 'Close' : '＋ Add teacher'}
             </Button>
           )}
         </div>
       </SectionTitle>
       <p className="-mt-3 mb-5 text-muted">
-        {family ? (
-          <>
-            Add each child, then give them the family code <b className="text-ink">{s.org?.slug}</b>, their username and secret word. They sign in as 🎒 Student.{' '}
-          </>
-        ) : (
-          <>
-            Students sign in with the school code <b className="text-ink">{s.org?.slug}</b>, their username and secret word.{' '}
-            {isOrg ? 'You add centre admins, teachers and learners' : 'You add teachers and learners in your own centre'}; teachers add learners to their own classes too.{' '}
-          </>
-        )}
+        {family ? 'Add each child with just their name. ' : isOrg ? 'Add teachers and learners with just their name. ' : 'Add teachers and learners in your own centre with just their name. '}
         <b className="text-ink">
           {learnerCount} of {seats}
         </b>{' '}
         learner places used.
       </p>
-      {adding === 'staff' ? (
-        <AddStaff
-          onDone={(m) => {
-            setAdding(null);
-            setToast(m);
-          }}
-        />
-      ) : null}
+      <CodesPanel />
+      {adding === 'staff' ? <AddStaff /> : null}
       {adding === 'learner' ? <AdminAddLearner /> : null}
       <div className="mb-4 flex flex-wrap gap-2">
         {(['all', 'orgAdmin', 'centreAdmin', 'teacher', 'student'] as const).map((r) => {
@@ -91,9 +75,9 @@ function People() {
               <th className="px-4 py-3">Name</th>
               <th className="px-4 py-3">Role</th>
               <th className="px-4 py-3">{s.org?.centreWord ?? 'Centre'}</th>
-              <th className="px-4 py-3">Sign-in</th>
+              <th className="px-4 py-3">Signs in as</th>
+              <th className="px-4 py-3">Contact</th>
               <th className="px-4 py-3">Added</th>
-              <th className="px-4 py-3" />
             </tr>
           </thead>
           <tbody>
@@ -106,15 +90,16 @@ function People() {
                   <Pill tone={m.data.role === 'student' ? 'sky' : m.data.role === 'teacher' ? 'leaf' : 'plum'}>{ROLE_LABELS[m.data.role]}</Pill>
                 </td>
                 <td className="px-4 py-3">{m.data.role === 'orgAdmin' ? 'All' : m.data.centreIds.map(centreName).join(', ')}</td>
-                <td className="px-4 py-3 font-mono text-xs">{m.data.username ? `${s.org?.slug} / ${m.data.username}` : 'email'}</td>
+                <td className="px-4 py-3 font-mono text-xs">
+                  {m.data.role === 'orgAdmin' ? 'email + password' : m.data.username ? `${m.data.role === 'student' ? '🎒' : '👩🏾‍🏫'} ${m.data.username}` : '—'}
+                </td>
+                <td className="px-4 py-3 text-xs text-muted">{[m.data.contact?.phone, m.data.contact?.email].filter(Boolean).join(' · ') || '—'}</td>
                 <td className="px-4 py-3 text-muted">{timeAgo(m.data.createdAt)}</td>
-                <td className="px-4 py-3">{m.data.role === 'student' ? <ResetSecret uid={m.id} name={m.data.displayName} /> : null}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <Toast message={toast} onDone={() => setToast(null)} />
     </div>
   );
 }
@@ -168,7 +153,8 @@ function AdminAddLearner() {
   );
 }
 
-function AddStaff({ onDone }: { onDone: (m: string) => void }) {
+/** Add a teacher (or centre admin): a name is enough. Email and phone are optional. */
+function AddStaff() {
   const s = useStaff();
   const { backend } = useSession();
   const roles = s ? creatableRoles(s.role).filter((r) => r !== 'student') : [];
@@ -176,84 +162,98 @@ function AddStaff({ onDone }: { onDone: (m: string) => void }) {
   const [role, setRole] = useState<Role>(roles.includes('teacher') ? 'teacher' : roles[0] ?? 'teacher');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [more, setMore] = useState(false);
   const [centreIds, setCentreIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [link, setLink] = useState<{ name: string; url: string } | null>(null);
+  const [made, setMade] = useState<{ name: string; username: string } | null>(null);
   if (!s || !backend) return null;
   const chosen = centreIds.length ? centreIds : centres[0] ? [centres[0].id] : [];
 
   const submit = async () => {
     setBusy(true);
     setError(null);
-    const r = await attempt(() => backend.call('createMember', { orgId: s.orgId, role, centreIds: chosen, displayName: name, email }), setError);
+    const r = await attempt(
+      () => backend.call('createMember', { orgId: s.orgId, role, centreIds: chosen, displayName: name, email: email || undefined, phone: phone || undefined }),
+      setError,
+    );
     setBusy(false);
     if (!r) return;
-    if (r.setupLink) setLink({ name, url: r.setupLink });
-    else onDone(backend.mode === 'demo' ? `${name} added. In the live app you get a link for them to set their password.` : `${name} added.`);
+    setMade({ name: r.displayName, username: r.username });
+    setName('');
+    setEmail('');
+    setPhone('');
   };
-
-  if (link)
-    return (
-      <Card tone="leaf" className="animate-pop mb-6">
-        <h2 className="text-xl font-bold">✅ {link.name} is added</h2>
-        <p className="mt-1 text-sm">
-          Send them this one-time link (WhatsApp or email) so they can choose their own password. Nobody else, including you, ever knows it.
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <input readOnly className={`${inputCls} flex-1 font-mono text-xs`} value={link.url} onFocus={(e) => e.target.select()} />
-          <Button tone="white" onClick={() => navigator.clipboard?.writeText(link.url)}>
-            📋 Copy
-          </Button>
-          <Button onClick={() => onDone(`${link.name} added`)}>Done</Button>
-        </div>
-      </Card>
-    );
 
   return (
     <Card tone="sun" className="animate-pop mb-6">
-      <h2 className="text-xl font-bold">Add a staff member</h2>
-      <div className="mt-3 grid gap-4 md:grid-cols-3">
-        <Field label="Role">
-          <select className={inputCls} value={role} onChange={(e) => setRole(e.target.value as Role)}>
-            {roles.map((r) => (
-              <option key={r} value={r}>
-                {ROLE_LABELS[r]}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Full name">
-          <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="Mr Yaw Darko" />
-        </Field>
-        <Field label="Work email">
-          <input type="email" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="yaw@yourschool.org" />
-        </Field>
-      </div>
-      <div className="mt-4">
-        <div className="mb-1 text-sm font-bold">{s.org?.centreWord ?? 'Centre'}</div>
-        <div className="flex flex-wrap gap-2">
-          {centres.map((c) => {
-            const on = chosen.includes(c.id);
-            return (
-              <button
-                key={c.id}
-                onClick={() => setCentreIds(on ? chosen.filter((x) => x !== c.id) : [...chosen, c.id])}
-                className={`rounded-full border-2 px-3 py-1 text-sm font-bold ${on ? 'border-ink bg-ink text-white' : 'border-ink/20 bg-white'}`}
-              >
-                {on ? '✓ ' : ''}
-                {c.data.name}
-              </button>
-            );
-          })}
+      {made ? <LoginCard name={made.name} code={s.staffCode} username={made.username} teacher /> : null}
+      <h2 className="text-xl font-bold">Add a teacher</h2>
+      <form
+        className="mt-3 flex flex-wrap items-end gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim() && chosen.length) void submit();
+        }}
+      >
+        <div className="min-w-[14rem] flex-1">
+          <Field label="Name" hint="As students call them, e.g. Mr Yaw Darko">
+            <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="Mr Yaw Darko" />
+          </Field>
         </div>
-      </div>
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <Button tone="leaf" busy={busy} disabled={!name.trim() || !email.includes('@') || !chosen.length} onClick={submit}>
-          Add {ROLE_LABELS[role].toLowerCase()}
+        {roles.length > 1 ? (
+          <Field label="Role">
+            <select className={inputCls} value={role} onChange={(e) => setRole(e.target.value as Role)}>
+              {roles.map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABELS[r]}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : null}
+        {more ? (
+          <>
+            <Field label="Phone" hint="Optional">
+              <input className={inputCls} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="024 123 4567" />
+            </Field>
+            <Field label="Email" hint="Optional">
+              <input type="email" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="yaw@yourschool.org" />
+            </Field>
+          </>
+        ) : null}
+        <Button tone="leaf" busy={busy} disabled={!name.trim() || !chosen.length}>
+          ➕ Add
         </Button>
-        <ErrorNote error={error} />
-      </div>
+      </form>
+      {!more ? (
+        <button type="button" className="mt-2 text-xs font-bold text-sky underline" onClick={() => setMore(true)}>
+          + Phone or email (optional)
+        </button>
+      ) : null}
+      {centres.length > 1 ? (
+        <div className="mt-4">
+          <div className="mb-1 text-sm font-bold">{s.org?.centreWord ?? 'Centre'}</div>
+          <div className="flex flex-wrap gap-2">
+            {centres.map((c) => {
+              const on = chosen.includes(c.id);
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setCentreIds(on ? chosen.filter((x) => x !== c.id) : [...chosen, c.id])}
+                  className={`rounded-full border-2 px-3 py-1 text-sm font-bold ${on ? 'border-ink bg-ink text-white' : 'border-ink/20 bg-white'}`}
+                >
+                  {on ? '✓ ' : ''}
+                  {c.data.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+      <ErrorNote error={error} />
     </Card>
   );
 }

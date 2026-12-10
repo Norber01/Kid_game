@@ -57,15 +57,35 @@ export function addMonths(from: number, months: number): number {
   return d.getTime();
 }
 
-/** Learner secret words: easy for a child to type, hard to guess. */
-const WORDS = [
-  'mango', 'tiger', 'river', 'cocoa', 'eagle', 'lemon', 'drums', 'stars', 'zebra', 'pilot',
-  'robot', 'piano', 'sunny', 'tulip', 'whale', 'kente', 'baobab', 'rocket', 'parrot', 'panda',
-  'apple', 'cloud', 'honey', 'koala', 'ocean', 'pepper', 'yam', 'violet', 'gecko', 'comet',
-];
-export function secretWord(rng: () => number): string {
-  const w = WORDS[Math.floor(rng() * WORDS.length)]!;
-  const n = Math.floor(rng() * 90 + 10);
-  // Firebase needs 6+ characters.
-  return `${w}${n}`.padEnd(6, '7');
+// ---------------- Sign-in codes ----------------
+
+const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+/** A code like HILLTOP-K7QP2M: the school's name, so it is easy to recognise, plus 6 random characters (a billion choices). */
+export function makeLoginCode(orgName: string, rng: () => number): string {
+  // The first real word of the name: "The Sunrise Learning Hub" -> SUNRISE.
+  const words = orgName.toUpperCase().normalize('NFD').replace(/[^A-Z ]/g, '').split(' ').filter((w) => w && w !== 'THE');
+  const prefix = (words[0] ?? 'FUNPATH').slice(0, 8);
+  const tail = Array.from({ length: 6 }, () => CODE_ABC[Math.floor(rng() * CODE_ABC.length)]).join('');
+  return `${prefix}-${tail}`;
+}
+
+/** What people type is forgiving: any case, spaces or dashes. */
+export function normalizeCode(code: string): string {
+  return code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+const TITLES = new Set(['mr', 'mrs', 'ms', 'miss', 'madam', 'dr', 'sir', 'rev', 'prof', 'auntie', 'uncle', 'teacher']);
+
+/** "Kofi Mensah" -> "kofi". People sign in with this, so it stays short. */
+export function usernameFrom(name: string): string {
+  const words = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+  // "Mr Boateng" becomes "mrboateng", not "mr".
+  const first = TITLES.has(words[0] ?? '') && words[1] ? words[0]! + words[1] : words[0];
+  return (first ?? 'learner').slice(0, 20);
+}
+
+/** Usernames ignore case and spaces at sign-in. */
+export function normalizeUsername(u: string): string {
+  return u.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s.]+/g, '');
 }

@@ -24,18 +24,16 @@ export interface Store {
 
 export interface NewAuthUser {
   displayName: string;
+  /** Only organisation owners have an email and password. Teachers and students sign in with a code. */
   email?: string;
-  username?: string;
-  password: string;
+  password?: string;
 }
 
 export interface AuthAdmin {
   createUser(user: NewAuthUser): Promise<string>;
   setClaims(uid: string, claims: FunpathClaims): Promise<void>;
-  /** A one-time link a new staff member uses to set their own password (null where not supported). */
-  setupLink?(email: string): Promise<string | null>;
-  /** Give a learner a new secret word. */
-  setPassword(uid: string, password: string): Promise<void>;
+  /** A sign-in token for someone who gave the right code and name. */
+  customToken(uid: string, claims: FunpathClaims): Promise<string>;
   /** Revoke refresh tokens, e.g. when a role changes. */
   revokeSessions(uid: string): Promise<void>;
 }
@@ -90,11 +88,6 @@ export class CoreError extends Error {
     super(message);
     this.name = 'CoreError';
   }
-}
-
-/** Learners sign in with a username; Firebase Auth still needs an email-shaped id. */
-export function learnerEmail(username: string, orgSlug: string): string {
-  return `${username}.${orgSlug}@learners.funpath.app`;
 }
 
 /** Ledger and doc ids may not contain '/'. */

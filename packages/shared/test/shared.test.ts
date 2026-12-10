@@ -151,3 +151,17 @@ describe('catalog content', () => {
     }
   });
 });
+
+describe('sign-in codes and usernames', () => {
+  it('makes readable codes and forgives typing', async () => {
+    const { makeLoginCode, normalizeCode, usernameFrom, normalizeUsername } = await import('../src');
+    const { createRng } = await import('@funpath/sim');
+    const code = makeLoginCode('The Sunrise Learning Hub', createRng('c'));
+    expect(code).toMatch(/^SUNRISE-[A-HJ-NP-Z2-9]{6}$/);
+    expect(normalizeCode(code.toLowerCase().replace('-', ' '))).toBe(normalizeCode(code));
+    expect(usernameFrom('Kofi Mensah')).toBe('kofi');
+    expect(usernameFrom('Mrs. Owusu')).toBe('mrsowusu');
+    expect(usernameFrom('Àkosua')).toBe('akosua');
+    expect(normalizeUsername(' Mrs. Owusu ')).toBe('mrsowusu');
+  });
+});

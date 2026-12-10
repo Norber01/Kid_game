@@ -22,12 +22,14 @@ export default function SignUp() {
   const [name, setName] = useState(user?.displayName ?? "");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [consent, setConsent] = useState(false);
   const [orgName, setOrgName] = useState("");
   const [word, setWord] = useState("centre");
   const [centres, setCentres] = useState([{ name: "", region: "" }]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ slug: string } | null>(null);
+  const [done, setDone] = useState<{ studentCode: string; staffCode: string | null } | null>(null);
   const [kind, setKind] = useState<"school" | "family">("school");
   const family = kind === "family";
 
@@ -37,8 +39,16 @@ export default function SignUp() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setBusy(true);
     setError(null);
+    if (needsAccount && password !== confirm) {
+      setError("The two passwords are not the same. Type them again.");
+      return;
+    }
+    if (!family && !consent) {
+      setError("Please tick the box to confirm you have parents' permission.");
+      return;
+    }
+    setBusy(true);
     try {
       // On a slow phone the sign-in code may still be loading: wait for it instead of ignoring the tap.
       const backend = await getBackend();
@@ -51,9 +61,10 @@ export default function SignUp() {
         country: "GH",
         centres: family ? [] : centres.filter((c) => c.name.trim()),
         adminDisplayName: name,
+        guardianConsent: family || consent,
       });
       await backend.refreshClaims();
-      setDone({ slug: r.slug });
+      setDone({ studentCode: r.studentCode, staffCode: r.staffCode });
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -67,12 +78,21 @@ export default function SignUp() {
         <Card className="max-w-lg text-center">
           <div className="animate-pop text-6xl">🎉</div>
           <h1 className="mt-2 text-3xl font-extrabold">{orgName} is ready!</h1>
-          <p className="mt-2 text-muted">
-            Your {family ? "family" : "school"} code is{" "}
-            <b className="rounded bg-sun-soft px-1 text-ink">{done.slug}</b>.{" "}
-            {family ? "Your children" : "Your learners"} sign in with it, plus
-            the username and secret word you give each one.
-          </p>
+          <div className={`mt-4 grid gap-3 text-left ${done.staffCode ? "sm:grid-cols-2" : ""}`}>
+            <div className="rounded-2xl border-2 border-ink bg-sun-soft p-3">
+              <div className="text-xs font-bold">🎒 {family ? "Family code" : "Student code"}</div>
+              <div className="font-mono text-xl font-extrabold" data-testid="new-student-code">{done.studentCode}</div>
+              <div className="text-xs text-muted">{family ? "Your children" : "Students"} sign in with this and their name.</div>
+            </div>
+            {done.staffCode ? (
+              <div className="rounded-2xl border-2 border-ink bg-sky-soft p-3">
+                <div className="text-xs font-bold">👩🏾‍🏫 Teacher code</div>
+                <div className="font-mono text-xl font-extrabold" data-testid="new-staff-code">{done.staffCode}</div>
+                <div className="text-xs text-muted">Staff only. Teachers sign in with this and their name.</div>
+              </div>
+            ) : null}
+          </div>
+          <p className="mt-2 text-xs text-muted">You can always find these codes on the {family ? "“My children”" : "People"} page.</p>
           <p className="mt-3 rounded-2xl border-2 border-dashed border-ink/20 p-3 text-sm">
             🔒 One step left: choose a plan and pay. Until then,{" "}
             {family ? "your children" : "teachers and learners"} cannot sign in.
@@ -156,6 +176,18 @@ export default function SignUp() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
+                    autoComplete="new-password"
+                  />
+                </Field>
+                <Field label="Confirm password">
+                  <input
+                    className={`${inputCls} ${confirm && confirm !== password ? "border-tomato" : ""}`}
+                    type="password"
+                    minLength={8}
+                    value={confirm}
+                    onChange={(e) => setConfirm(e.target.value)}
+                    required
+                    autoComplete="new-password"
                   />
                 </Field>
               </div>
@@ -260,6 +292,14 @@ export default function SignUp() {
                   </Button>
                 </div>
               </>
+            )}
+            {family ? null : (
+              <label className="flex cursor-pointer items-start gap-2 rounded-xl border-2 border-ink/20 bg-white p-3 text-sm">
+                <input type="checkbox" className="mt-1 h-4 w-4" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+                <span>
+                  <b>We have parents’ or guardians’ permission</b> for the children we will add to FuNPath.
+                </span>
+              </label>
             )}
             <ErrorNote error={error} />
             <Button size="lg" className="w-full" busy={busy}>

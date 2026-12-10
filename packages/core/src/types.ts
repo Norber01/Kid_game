@@ -23,6 +23,8 @@ export interface OrgDoc {
   ownerUid: string;
   /** Families: the class every child is put in, so the parent sees their work. */
   homeClassId?: string;
+  /** The owner confirmed, once, that they have parents' permission for the children they add. */
+  guardianConsent?: { by: string; at: number };
   createdAt: number;
 }
 
@@ -52,6 +54,8 @@ export interface MemberDoc {
   status: 'active' | 'suspended';
   displayName: string;
   username?: string;
+  /** Optional contact details. Nobody signs in with these. */
+  contact?: { email?: string; phone?: string };
   /** Classes a learner is enrolled in (maintained by functions). */
   classIds?: string[];
   createdAt: number;
@@ -60,7 +64,7 @@ export interface MemberDoc {
 
 export interface LearnerProfileDoc {
   legalName: string;
-  birthYear: number;
+  birthYear?: number;
   level: string;
   guardianContact: string;
   centreId: string;
@@ -216,4 +220,16 @@ export interface AuditDoc {
   orgId: string;
   action: string;
   target: string;
+}
+
+/** orgs/{orgId}/codes/{student|staff}: the codes teachers and students sign in with. */
+export interface CodeDoc {
+  code: string;
+  updatedAt: number;
+}
+
+/** loginCodes/{normalized code}: server-only index from a code to its organisation. */
+export interface LoginCodeDoc {
+  orgId: string;
+  kind: 'student' | 'staff';
 }

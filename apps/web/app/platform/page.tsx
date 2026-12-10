@@ -116,7 +116,7 @@ function Orgs() {
           <thead className="bg-sun-soft text-xs tracking-wider uppercase">
             <tr>
               <th className="px-4 py-3">Name</th>
-              <th className="px-4 py-3">Code</th>
+              <th className="px-4 py-3">Short name</th>
               <th className="px-4 py-3">Kind</th>
               <th className="px-4 py-3">Plan</th>
               <th className="px-4 py-3">Paid until</th>

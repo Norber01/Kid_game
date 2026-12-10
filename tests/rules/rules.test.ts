@@ -62,6 +62,10 @@ beforeEach(async () => {
     await setDoc(doc(db, `orgs/${A}/bizChallenges/b1/ventures/ama`), { uid: 'ama', state: { cash: 10000 } });
     await setDoc(doc(db, `orgs/${A}/classes/k1/results/t1`), { uid: 'kofi', kind: 'quiz', percent: 60 });
     await setDoc(doc(db, `orgs/${A}/projects/p1`), { ownerUid: 'kofi', classId: 'k1', status: 'submitted', title: 'Site' });
+    await setDoc(doc(db, `orgs/${A}/codes/student`), { code: 'SUNRISE-ABC234' });
+    await setDoc(doc(db, `orgs/${A}/codes/staff`), { code: 'SUNRISE-XYZ789' });
+    await setDoc(doc(db, 'orgs/orgU/codes/student'), { code: 'UNPAID-ABC234' });
+    await setDoc(doc(db, 'loginCodes/SUNRISEABC234'), { orgId: A, kind: 'student' });
     await setDoc(doc(db, 'joinCodes/ABC234'), { orgId: A, classId: 'k1' });
     await setDoc(doc(db, 'gallery/g1'), { orgId: A, scope: 'org', hidden: false, title: 'Mango Catcher' });
     await setDoc(doc(db, 'gallery/g2'), { orgId: A, scope: 'org', hidden: true, title: 'Taken down' });
@@ -178,5 +182,25 @@ describe('paying for FuNPath', () => {
   it('FuNPath staff can list organisations; school admins cannot', async () => {
     await assertSucceeds(getDocs(collection(as('team'), 'orgs')));
     await assertFails(getDocs(collection(as('adminA'), 'orgs')));
+  });
+});
+
+describe('sign-in codes', () => {
+  it('the boss sees both codes, even before paying', async () => {
+    await assertSucceeds(getDoc(doc(as('adminA'), `orgs/${A}/codes/student`)));
+    await assertSucceeds(getDoc(doc(as('adminA'), `orgs/${A}/codes/staff`)));
+    await assertSucceeds(getDoc(doc(as('adminU'), 'orgs/orgU/codes/student')));
+  });
+  it('teachers see the student code but not the teacher code', async () => {
+    await assertSucceeds(getDoc(doc(as('teacherA'), `orgs/${A}/codes/student`)));
+    await assertFails(getDoc(doc(as('teacherA'), `orgs/${A}/codes/staff`)));
+    await assertSucceeds(getDoc(doc(as('centreAdminA2'), `orgs/${A}/codes/staff`)));
+  });
+  it('students, other orgs and visitors see no codes; nobody reads the index or writes codes', async () => {
+    await assertFails(getDoc(doc(as('kofi'), `orgs/${A}/codes/student`)));
+    await assertFails(getDoc(doc(as('adminB'), `orgs/${A}/codes/student`)));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), `orgs/${A}/codes/student`)));
+    await assertFails(getDoc(doc(as('adminA'), 'loginCodes/SUNRISEABC234')));
+    await assertFails(setDoc(doc(as('adminA'), `orgs/${A}/codes/student`), { code: 'MINE-123456' }));
   });
 });

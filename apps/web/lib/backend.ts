@@ -13,7 +13,8 @@ export interface Persona {
   role: string;
   emoji: string;
   blurb: string;
-  orgSlug?: string;
+  /** The code this persona would type to sign in (demo hints). */
+  code?: string;
 }
 
 export interface Backend {
@@ -22,7 +23,8 @@ export interface Backend {
   currentUser(): SessionUser | null;
   onAuth(cb: (u: SessionUser | null) => void): () => void;
   signInStaff(email: string, password: string): Promise<void>;
-  signInLearner(orgSlug: string, username: string, password: string): Promise<void>;
+  /** Teachers and students: their organisation's code and their name. */
+  signInWithCode(code: string, username: string): Promise<void>;
   /** Create a staff login (before signupOrg creates the organisation). */
   registerStaff(email: string, password: string, displayName: string): Promise<void>;
   signOut(): Promise<void>;

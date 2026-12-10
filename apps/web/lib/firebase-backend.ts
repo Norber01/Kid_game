@@ -11,6 +11,7 @@ import {
   getAuth,
   onIdTokenChanged,
   sendEmailVerification,
+  signInWithCustomToken,
   signInWithEmailAndPassword,
   signOut,
   updateProfile,
@@ -28,7 +29,7 @@ import {
   where as fsWhere,
 } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
-import { learnerEmail, type HandlerName, type Where } from '@funpath/core';
+import type { HandlerName, HandlerResult, Where } from '@funpath/core';
 import type { FunpathClaims } from '@funpath/shared';
 import { BackendError, type Backend, type SessionUser } from './backend';
 
@@ -111,8 +112,9 @@ export async function createFirebaseBackend(): Promise<Backend> {
     async signInStaff(email, password) {
       await wrap(signInWithEmailAndPassword(auth, email, password));
     },
-    async signInLearner(orgSlug, username, password) {
-      await wrap(signInWithEmailAndPassword(auth, learnerEmail(username.trim().toLowerCase(), orgSlug.trim().toLowerCase()), password));
+    async signInWithCode(code, username) {
+      const res = await wrap(httpsCallable<unknown, HandlerResult<'codeSignIn'>>(fns, 'codeSignIn')({ code, username }));
+      await wrap(signInWithCustomToken(auth, res.data.token));
     },
     async registerStaff(email, password, displayName) {
       const cred = await wrap(createUserWithEmailAndPassword(auth, email, password));
