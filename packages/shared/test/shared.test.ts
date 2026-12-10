@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CATALOG_QUIZ,
+  CATALOG_QUIZ_KEYS,
+  GameRejected,
+  GradingError,
+  can,
+  capXp,
+  creatableRoles,
+  gradeQuiz,
+  levelFor,
+  makeJoinCode,
+  mathRaceProblems,
+  scoreMathRace,
+  scoreTypingNinja,
+  scoreWordHunter,
+  typingWords,
+  wordHunterGrid,
+  type MathMove,
+} from '../src';
+
+describe('roles', () => {
+  it('follows the capability matrix', () => {
+    expect(can('student', 'joinClassWithCode')).toBe(true);
+    expect(can('student', 'createContent')).toBe(false);
+    expect(can('superAdmin', 'createContent')).toBe(false);
+    expect(can('orgAdmin', 'compareCentres')).toBe(true);
+    expect(can('centreAdmin', 'compareCentres')).toBe(false);
+  });
+  it('only creates accounts downwards', () => {
+    expect(creatableRoles('teacher')).toEqual(['student']);
+    expect(creatableRoles('student')).toEqual([]);
+  });
+  it('makes join codes without look-alike characters', () => {
+    for (let i = 0; i < 50; i++) expect(makeJoinCode()).toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
+  });
+});
+
+describe('M4 done-when: a 10-question timed quiz graded on the server', () => {
+  const perfect = { q1: '15', q2: '7.50', q3: 'True', q4: '17', q5: ['8', '12', '30'], q6: 12, q7: ' Hexagon ', q8: '50', q9: 15, q10: '1/4' };
+
+  it('grades a perfect paper', () => {
+    const r = gradeQuiz(CATALOG_QUIZ, CATALOG_QUIZ_KEYS, perfect, { startedAt: 0, submittedAt: 120_000 });
+    expect(r.percent).toBe(100);
+    expect(r.questions).toHaveLength(10);
+  });
+
+  it('gives no marks for partial multi-select', () => {
+    const r = gradeQuiz(CATALOG_QUIZ, CATALOG_QUIZ_KEYS, { ...perfect, q5: ['8', '12'] });
+    expect(r.questions.find((q) => q.id === 'q5')!.correct).toBe(false);
+  });
+
+  it('rejects a tampered submission with invented questions', () => {
+    expect(() => gradeQuiz(CATALOG_QUIZ, CATALOG_QUIZ_KEYS, { ...perfect, score: '100' })).toThrow(GradingError);
+  });
+
+  it('scores a late submission as zero', () => {
+    const r = gradeQuiz(CATALOG_QUIZ, CATALOG_QUIZ_KEYS, perfect, { startedAt: 0, submittedAt: 400_000 });
+    expect(r.late).toBe(true);
+    expect(r.score).toBe(0);
+  });
+});
+
+describe('XP', () => {
+  it('caps daily XP', () => {
+    expect(capXp('game', 80, 30)).toBe(10);
+    expect(capXp('game', 90, 30)).toBe(0);
+  });
+  it('computes levels', () => {
+    expect(levelFor(0).level).toBe(1);
+    expect(levelFor(50).level).toBe(2);
+    expect(levelFor(199).level).toBe(2);
+    expect(levelFor(200).level).toBe(3);
+  });
+});
+
+describe('Game Zone: server-validated scores', () => {
+  it('scores honest Math Race moves', () => {
+    const problems = mathRaceProblems('s1', 3);
+    const moves: MathMove[] = problems.slice(0, 10).map((p, i) => ({ i, value: p.answer, t: (i + 1) * 1500 }));
+    const r = scoreMathRace('s1', 3, moves);
+    expect(r.correct).toBe(10);
+    expect(r.score).toBeGreaterThan(100);
+  });
+
+  it('rejects inhumanly fast answers', () => {
+    const problems = mathRaceProblems('s1', 3);
+    const bot: MathMove[] = problems.map((p, i) => ({ i, value: p.answer, t: (i + 1) * 50 }));
+    expect(() => scoreMathRace('s1', 3, bot)).toThrow(GameRejected);
+  });
+
+  it('scores Typing Ninja and rejects a bot', () => {
+    const words = typingWords('s2', 2);
+    const ok = words.slice(0, 5).map((w, i) => ({ i, typed: w, t: (i + 1) * 2000 }));
+    expect(scoreTypingNinja('s2', 2, ok).correct).toBe(5);
+    const bot = words.map((w, i) => ({ i, typed: w, t: (i + 1) * 10 }));
+    expect(() => scoreTypingNinja('s2', 2, bot)).toThrow(GameRejected);
+  });
+
+  it('builds a solvable word grid and checks found words', () => {
+    const grid = wordHunterGrid('s3', 2);
+    expect(grid.words.length).toBeGreaterThanOrEqual(5);
+    // Locate the first word by brute force, as a learner would.
+    const word = grid.words[0]!;
+    let cells: [number, number][] | null = null;
+    const dirs = [[0, 1], [1, 0], [1, 1], [-1, 1]];
+    for (let r = 0; r < grid.size && !cells; r++)
+      for (let c = 0; c < grid.size && !cells; c++)
+        for (const [dr, dc] of dirs) {
+          const path = [...word].map((_, k) => [r + dr! * k, c + dc! * k] as [number, number]);
+          if (path.map(([a, b]) => grid.letters[a]?.[b]).join('') === word) {
+            cells = path;
+            break;
+          }
+        }
+    expect(cells).not.toBeNull();
+    const r = scoreWordHunter('s3', 2, [{ cells: cells!, t: 3000 }]);
+    expect(r.correct).toBe(1);
+    expect(() => scoreWordHunter('s3', 2, [{ cells: [[0, 0], [2, 3]], t: 3000 }])).toThrow(GameRejected);
+  });
+});

@@ -1,0 +1,16 @@
+{
+  "name": "funpath",
+  "private": true,
+  "description": "FuNPath — Learn. Play. Create. Share. Build.",
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "build": "pnpm -r --filter ./packages/** build && pnpm --filter web build",
+    "dev": "pnpm --filter web dev",
+    "test": "pnpm -r --filter ./packages/** test",
+    "typecheck": "pnpm -r typecheck",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-funpath \"pnpm --filter rules-tests test\""
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0"
+  }
+}
