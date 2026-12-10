@@ -42,8 +42,7 @@ Result: Claude opens a pull request and turns on auto-merge. GitHub merges it **
    - **Environment secrets → Add environment secret**:
      - `CLOUDFLARE_API_TOKEN` = the token
      - `CLOUDFLARE_ACCOUNT_ID` = the account ID
-5. **Actions** tab → **Deploy** (left list) → **Run workflow** → target `dev` → green **Run workflow**. Wait about 4 minutes.
-6. Your site is live at **https://funpath-dev.pages.dev** in demo mode. 🎉
+5. That's all for Cloudflare. The site goes online the first time the deploy runs **after Firebase is connected** (Part C), so it is always the real app, never a demo.
 
 > If you already created a Pages project by connecting Git, delete it (**Workers & Pages → that project → Settings → Delete project**) so the site isn't built twice.
 
@@ -84,9 +83,8 @@ Result: Claude opens a pull request and turns on auto-merge. GitHub merges it **
      | `FIREBASE_API_KEY` | apiKey from step 5 |
      | `FIREBASE_APP_ID` | appId from step 5 |
      | `RECAPTCHA_SITE_KEY` | Site key from step 6 |
-     | `FUNPATH_MODE` | `firebase` |
      | `PLATFORM_ADMIN_EMAILS` | your own email (comma-separate several), for the FuNPath staff page |
-9. **Actions → Deploy → Run workflow → dev**. The first run takes about 10 minutes (Google turns on its services). The summary at the bottom of the run shows ✅ for each part.
+9. **Actions → Deploy → Run workflow → dev**. The first run takes about 10 minutes (Google turns on its services). The summary at the bottom of the run shows ✅ for each part, and your live site is at **https://funpath-dev.pages.dev**.
 10. Firebase **App Check → APIs → Cloud Functions → Enforce**.
 
 ### Test it

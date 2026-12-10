@@ -52,10 +52,10 @@ export default function Landing() {
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <LinkButton href={start} size="lg">
-              Try the demo →
+              {user?.claims ? 'Continue →' : 'Sign in →'}
             </LinkButton>
             <LinkButton href="/signup/" size="lg" tone="white">
-              Set up my centre
+              Open a school or family account
             </LinkButton>
           </div>
           <p className="mt-3 text-sm text-muted">Works offline on low-cost phones. No child needs an email address.</p>
