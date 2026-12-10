@@ -1,141 +1,131 @@
 # Going live: your setup checklist
 
-Everything in the code is done and tested. These are the steps only you can do, because they need your accounts, your card or your legal name. Work top to bottom; each step says where to click and what to copy where.
+You set things up once. After that, **every merge to `main` deploys everything automatically**: security rules, server functions and the website, after all the tests pass. You never run deploy commands yourself.
 
-Time needed: about 2 to 3 hours for steps 1 to 6. Steps 7 to 9 run alongside the pilot.
+```
+Claude opens a pull request ─► tests run ─► auto-merge ─► Deploy workflow
+                                                            ├─ Firebase: rules, indexes, functions
+                                                            ├─ Cloudflare Pages: the website
+                                                            └─ Media Worker (optional)
+```
+
+- `dev` (the test site) updates on every merge.
+- `prod` (the real site) updates when you press **Run workflow** (Part D).
+
+You need: a laptop with a browser, a Google account and a bank card (Firebase needs one on file; the pilot should cost about $0). You do **not** need to install anything.
 
 ---
 
-## 1. Firebase (the backend): about 45 min
+## Part A: let Claude merge for you (5 min)
 
-You need two projects: one for testing and one for real learners.
+1. GitHub → **Kid_game** → **Settings** → **General** → scroll to **Pull Requests** → tick **Allow auto-merge** → Save.
+2. **Settings** → **Branches** → **Add branch protection rule** (or **Add classic branch protection rule**):
+   - Branch name pattern: `main`
+   - Tick **Require a pull request before merging**. Untick **Require approvals**.
+   - Tick **Require status checks to pass before merging**, then search for and add **`check`**.
+   - **Create**.
 
-1. Go to <https://console.firebase.google.com> → **Add project** → name it `funpath-dev`. Google Analytics: **off** (we don't track children).
-2. Repeat for `funpath-prod`.
-3. In **each** project:
-   - **Upgrade to Blaze** (pay as you go). Cloud Functions need it. At pilot size you will stay inside the free tier (cost ≈ $0).
-   - **Set a budget alert**: Google Cloud console → Billing → Budgets & alerts → $25/month, with alerts at 50%, 90% and 100% sent to your email.
-   - **Authentication** → Get started → Sign-in method → enable **Email/Password**.
-   - **Authentication** → Settings → **Authorized domains** → add your live domain (for example `funpath.org`) and `funpath-dev.pages.dev`.
-   - **Firestore Database** → Create database → **Production mode** → location **`eur3` (Europe multi-region)** or `europe-west1`. *You cannot change this later.*
-   - **Project settings** → Your apps → **Add app → Web** (`</>`), nickname "FuNPath web". Copy the `apiKey`, `authDomain`, `projectId` and `appId` values. They are public config, not secrets.
-4. **App Check** (this blocks bots; the functions **refuse calls without it**):
-   - Go to <https://www.google.com/recaptcha/admin> → create a **reCAPTCHA v3** key for your domains (add `localhost` for the dev key). Copy the **site key**.
-   - Firebase console → App Check → your web app → reCAPTCHA v3 → paste the **secret key** → Save.
-   - App Check → APIs → **Cloud Functions → Enforce** (after the first deploy, step 3).
+Result: Claude opens a pull request and turns on auto-merge. GitHub merges it **only if every test passes**, so broken code can't reach your site.
 
-## 2. Put the Firebase config in the app: 5 min
+## Part B: the website on Cloudflare (10 min)
 
-Copy `apps/web/.env.example` to `apps/web/.env.local` and fill it in:
+1. Sign up at **dash.cloudflare.com** (free).
+2. **Account ID**: open **Workers & Pages**. The **Account ID** is on the right side; click to copy it.
+3. **API token**: top right **profile icon → My Profile → API Tokens → Create Token → Custom token → Get started**:
+   - Name: `github-deploy`
+   - Permissions (use **+ Add more** for each line):
+     - Account · **Cloudflare Pages** · Edit
+     - Account · **Workers Scripts** · Edit
+     - Account · **Workers R2 Storage** · Edit
+   - **Continue to summary → Create Token**, then copy the token. It is shown **once**.
+4. In GitHub: **Kid_game → Settings → Environments → New environment** → name it `dev` → **Configure environment**:
+   - **Environment secrets → Add environment secret**:
+     - `CLOUDFLARE_API_TOKEN` = the token
+     - `CLOUDFLARE_ACCOUNT_ID` = the account ID
+5. **Actions** tab → **Deploy** (left list) → **Run workflow** → target `dev` → green **Run workflow**. Wait about 4 minutes.
+6. Your site is live at **https://funpath-dev.pages.dev** in demo mode. 🎉
 
-```
-NEXT_PUBLIC_FUNPATH_MODE=firebase
-NEXT_PUBLIC_FIREBASE_API_KEY=…            (from step 1)
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=funpath-dev.firebaseapp.com
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=funpath-dev
-NEXT_PUBLIC_FIREBASE_APP_ID=…
-NEXT_PUBLIC_RECAPTCHA_SITE_KEY=…          (reCAPTCHA site key)
-NEXT_PUBLIC_SANDBOX_ORIGIN=               (fill in after step 5; empty = same site)
-```
+> If you already created a Pages project by connecting Git, delete it (**Workers & Pages → that project → Settings → Delete project**) so the site isn't built twice.
 
-Leave `NEXT_PUBLIC_FUNPATH_MODE=demo` if you only want the demo.
+## Part C: Firebase for real accounts (about 1 hour)
 
-## 3. Deploy the rules and functions: 10 min
+1. **console.firebase.google.com → Create a project** → name `funpath-dev` → Google Analytics **off**.
+2. Bottom left: **Upgrade → Blaze** and add a card.
+   Then **console.cloud.google.com → Billing → Budgets & alerts → Create budget**: $25/month, alerts at 50%, 90% and 100%.
+3. **Build → Authentication → Get started → Email/Password → Enable → Save**.
+   Under **Settings → Authorized domains → Add domain**, add `funpath-dev.pages.dev`.
+4. **Build → Firestore Database → Create database** → location **eur3 (Europe)** → **Start in production mode**. *You can't change the location later.*
+5. **⚙️ Project settings → General → Your apps → `</>` (Web)** → nickname `FuNPath web` → Register app. Copy **apiKey** and **appId** from the code shown.
+6. **Anti-bot key**: **google.com/recaptcha/admin/create**:
+   - Type **Score based (v3)**
+   - Domains: `funpath-dev.pages.dev` and `localhost`
+   - Submit, then copy the **Site key** and the **Secret key**.
 
-On your computer (Node 22 and pnpm installed):
+   Then Firebase **Build → App Check → Apps → your web app → reCAPTCHA** (v3), paste the **Secret key**, and save.
+7. **Deploy key**: **console.cloud.google.com** (pick project `funpath-dev` at the top) → **IAM & Admin → Service Accounts → + Create service account**:
+   - Name: `github-deployer` → **Create and continue**
+   - Add these roles (use **+ Add another role** for each):
+     - **Firebase Admin**
+     - **Cloud Functions Admin**
+     - **Cloud Run Admin**
+     - **Service Account User**
+     - **Cloud Scheduler Admin**
+     - **Artifact Registry Administrator**
+     - **Service Usage Admin**
+   - **Done**. Click the new account → **Keys → Add key → Create new key → JSON → Create**. A file downloads.
+8. Back in GitHub **Settings → Environments → dev**:
+   - **Secret**: `FIREBASE_SERVICE_ACCOUNT` = open the JSON file with Notepad/TextEdit, select all, and paste the whole thing. Then **delete the file** from your Downloads and empty the bin.
+   - **Environment variables → Add environment variable**, one per line:
 
-```bash
-pnpm install
-pnpm exec firebase login
-pnpm --filter functions build
-pnpm exec firebase deploy --only firestore:rules,firestore:indexes,functions --project dev
-```
+     | Name | Value |
+     | --- | --- |
+     | `FIREBASE_PROJECT_ID` | `funpath-dev` |
+     | `FIREBASE_API_KEY` | apiKey from step 5 |
+     | `FIREBASE_APP_ID` | appId from step 5 |
+     | `RECAPTCHA_SITE_KEY` | Site key from step 6 |
+     | `FUNPATH_MODE` | `firebase` |
+9. **Actions → Deploy → Run workflow → dev**. The first run takes about 10 minutes (Google turns on its services). The summary at the bottom of the run shows ✅ for each part.
+10. Firebase **App Check → APIs → Cloud Functions → Enforce**.
 
-Later, for production: the same command with `--project prod`.
+### Test it
 
-The first functions deploy can take 5 to 10 minutes and may ask you to enable some Google APIs. Say yes. The nightly summary job (`nightlyRollups`, 02:10 Accra time) is created automatically.
+1. Open **funpath-dev.pages.dev** → **Set it up in two minutes** → create your organisation.
+2. **People → Add staff** (yourself as a teacher, with a second email) → open the one-time link in a private window → set a password.
+3. As the teacher: create a class → **Add learner** → write down the school code, username and password.
+4. As the learner: do a lesson, a quiz and a game. XP should go up.
+5. As the teacher: **Business World → Start challenge**. Have the learner decide week 1, then **Close week**.
 
-## 4. Cloudflare Pages (the website): 20 min
+## Part D: the real site (`prod`), when the pilot starts
 
-1. Create a free account at <https://dash.cloudflare.com>.
-2. **Workers & Pages → Create → Pages → Connect to Git** → choose `norber01/kid_game`.
-3. Build settings:
-   - Framework preset: **None**
-   - Build command: `corepack enable && pnpm install && pnpm --filter web build`
-   - Build output directory: `apps/web/out`
-   - Environment variables: everything from step 2, plus `NODE_VERSION=22`.
-4. Make one Pages project for the `main` branch (production values) and use **Preview** settings with the dev values.
-5. **Custom domains** → add `funpath.org` (or whichever domain you buy in step 6).
+Repeat **Part C** with a project called `funpath-prod` (and the domain `funpath-prod.pages.dev`). In GitHub, create an environment called **`prod`** with the same secrets and variables (using the prod values), plus the two Cloudflare secrets from Part B.
 
-## 5. (Optional, later) A separate game sandbox domain: 10 min
+To publish: **Actions → Deploy → Run workflow → `prod`**. The site goes to **https://funpath-prod.pages.dev**.
 
-**You can skip this.** With one domain, student games already run isolated: blank origin, no network, no access to logins (see `apps/web/public/_headers`). A separate domain is an extra layer, worth adding if learners are ever allowed to write real JavaScript.
+Optional: on the `prod` environment, tick **Required reviewers** and add yourself, so nothing reaches real learners until you click Approve.
 
-1. Buy a cheap second domain, for example `funpath-usercontent.org`.
-2. Cloudflare → Pages → Create → connect the same repo → name `funpath-sandbox`:
-   - Build command: *(leave empty)*
-   - Build output directory: `apps/sandbox`
-3. Add the custom domain `play.funpath-usercontent.org`.
-4. In `apps/sandbox/_headers`, check that `frame-ancestors` lists your real app domain (it says `https://app.funpath.org` now; change it to your domain and push).
-5. Set `NEXT_PUBLIC_SANDBOX_ORIGIN=https://play.funpath-usercontent.org` in the web app's Pages settings and redeploy.
+## Part E: your own domain (15 min, when ready)
 
-## 6. Domains: 15 min
+1. Cloudflare → **Domain Registration → Register domains** → buy `funpath.org` (or similar).
+2. **Workers & Pages → funpath-prod → Custom domains → Set up a custom domain** → `funpath.org`.
+3. Add `funpath.org` to Firebase **Authorized domains** and to the reCAPTCHA key's domains.
 
-- Main: `funpath.org` (and `funpath.africa` if you want it to redirect). Buy at Cloudflare Registrar (at cost) or any registrar, then point the nameservers at Cloudflare.
-- Sandbox: only if you do the optional step 5.
-- After buying, update the allowed origins in `workers/media/wrangler.toml` and the authorised domains in Firebase.
+One domain is enough. Student games are already sealed off from logins and the internet.
 
-## 7. Media storage (R2, for lesson pictures and uploads): 15 min
+## Part F: extras (later)
 
-Lessons work today without it, using emoji pictures. Do this before teachers upload images.
+- **Backups**: console.cloud.google.com → project `funpath-prod` → **Firestore → Disaster recovery** → daily backups, kept 7 days.
+- **Picture uploads (R2)**: Cloudflare **R2 → Create bucket** → `funpath-media-dev` (and `funpath-media-prod`). Add the environment secret `MEDIA_SIGNING_KEY` = any long random password. The Deploy workflow then deploys the media Worker too.
 
-1. Cloudflare → **R2** → create buckets `funpath-media-dev` and `funpath-media-prod`. Free up to 10 GB.
-2. On your computer:
-   ```bash
-   cd workers/media
-   npx wrangler@4 login
-   npx wrangler@4 secret put SIGNING_KEY          # paste any long random string
-   npx wrangler@4 deploy                           # dev
-   npx wrangler@4 secret put SIGNING_KEY --env prod
-   npx wrangler@4 deploy --env prod
-   ```
-3. Put the Worker URL it prints into `NEXT_PUBLIC_MEDIA_WORKER_URL`.
+## Part G: legal and safety (start now; it takes weeks)
 
-## 8. GitHub: 5 min
-
-- CI already runs on every push (`.github/workflows/ci.yml`). It needs **no secrets**.
-- Optional: in the repository, go to Settings → Branches → protect `main` and require the **CI / check** job to pass.
-
-## 9. Backups: 10 min
-
-Google Cloud console (project `funpath-prod`) → Firestore → **Disaster recovery** → turn on **daily backups** with 7-day retention. Or schedule exports to a bucket (`gs://funpath-prod-backups`) in Cloud Storage.
-
-## 10. Legal and safety: start now, it takes weeks
-
-These are not code. They need you and, ideally, a Ghanaian lawyer.
-
-- [ ] **Data Protection Commission (Ghana)**: register FuNPath as a data controller under the Data Protection Act, 2012 (Act 843) before collecting real learners' data. <https://www.dataprotection.org.gh>
-- [ ] **Legal review** of the privacy notice and the guardian-consent wording for under-13s. The app records *that* consent was given, *by whom* and *when*; you decide what the paper or WhatsApp form says.
-- [ ] **Trademark search** for "FuNPath" with the Registrar-General's Department, then register the name and logo.
-- [ ] **Terms for centres**: a short agreement that each centre is responsible for collecting consent and keeping learner contact details accurate.
-- [ ] **Safeguarding contact**: decide who receives gallery reports and how fast they act. Staff can hide any gallery item in one click.
-
-## 11. Pilot decisions (from the plan)
-
-- [ ] Pick 1 to 3 pilot centres and a start date.
-- [ ] Choose who is the org admin at each centre.
-- [ ] Decide the term's Business World dates (6 to 10 weekly rounds).
-- [ ] Agree how you collect feedback. Suggestion: a short weekly form for teachers and a 5-question learner survey at the end of Business World.
+- [ ] Register with Ghana's **Data Protection Commission** (dataprotection.org.gh) under Act 843 before real learners' data goes in.
+- [ ] Have a lawyer check the privacy notice and the parent consent form for under-13s.
+- [ ] Trademark search for "FuNPath" with the Registrar-General's Department.
+- [ ] Decide who receives gallery reports and how fast they act.
+- [ ] Pilot: pick the centres, their org admins, Business World dates, and how you collect feedback.
 
 ---
 
-## First live run (smoke test)
+### If a deploy fails
 
-1. Open the site → **Set it up in two minutes** → create your organisation with two centres.
-2. **People** → add a teacher. Copy the one-time link and open it in a private window to set the password.
-3. As the teacher: create a class, then **Add learner** (tick consent for under-13s). Write down the school code, username and starter password.
-4. As the learner: sign in, do a lesson, a quiz and a game; check that XP moves.
-5. As the teacher: **Business World → Start challenge**. The learner submits week 1; the teacher closes the week. Check the leaderboard and **Check every ledger**.
-6. As the org admin: **Overview → Refresh now**.
-
-If anything misbehaves, note the page, the time and what you clicked. We fix as we test.
+Open **Actions → the red run → the failed step**, copy the last 20 lines (or take a screenshot), and send them to Claude. Never paste keys or the JSON file into the chat; they only go into GitHub **Secrets**.
