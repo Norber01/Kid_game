@@ -160,3 +160,70 @@ export function SiteEditor({ site, onChange }: { site: SiteData; onChange: (s: S
     </div>
   );
 }
+
+// ---------------- From blocks to real code ----------------
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** The real HTML and CSS behind a page, so learners see what their blocks mean. */
+export function siteToCode(site: SiteData): { html: string; css: string } {
+  const t = THEMES[site.theme] ?? THEMES.sunset;
+  const html = site.sections
+    .map((s) => {
+      switch (s.type) {
+        case 'hero':
+          return `<header class="card hero">\n  <div class="big">${s.emoji}</div>\n  <h1>${esc(s.heading)}</h1>\n  <p>${esc(s.text)}</p>\n</header>`;
+        case 'text':
+          return `<section class="card">\n  <h2>${esc(s.heading)}</h2>\n  <p>${esc(s.text)}</p>\n</section>`;
+        case 'list':
+          return `<section class="card">\n  <h2>${esc(s.heading)}</h2>\n  <ul>\n${s.items.map((i) => `    <li>${esc(i)}</li>`).join('\n')}\n  </ul>\n</section>`;
+        case 'image':
+          return `<figure class="card">\n  <div class="big">${s.emoji}</div>\n  <figcaption>${esc(s.caption)}</figcaption>\n</figure>`;
+        case 'button':
+          return `<button>${esc(s.text)}</button>`;
+      }
+    })
+    .join('\n\n');
+  const css = `/* style.css */
+body {
+  background: ${t.bg};
+  font-family: sans-serif;
+}
+.card {
+  background: ${t.card};
+  color: ${t.ink};
+  border-radius: 16px;
+  padding: 16px;
+}
+.big { font-size: 64px; }
+li::marker { content: "★ "; color: ${t.accent}; }
+button {
+  background: ${t.accent};
+  border-radius: 16px;
+  padding: 12px 24px;
+}`;
+  return { html, css };
+}
+
+// ---------------- Missions ----------------
+
+export interface Mission {
+  id: string;
+  label: string;
+  stars: number;
+  done: boolean;
+}
+
+/** Small goals that teach each part of a web page. They tick themselves as the page grows. */
+export function siteMissions(site: SiteData, shared: boolean): Mission[] {
+  const has = (t: Section['type']) => site.sections.some((s) => s.type === t);
+  const hero = site.sections.find((s) => s.type === 'hero') as Extract<Section, { type: 'hero' }> | undefined;
+  return [
+    { id: 'title', label: 'Give your page your own title', stars: 10, done: !!hero && hero.heading.trim() !== '' && hero.heading !== 'My awesome page' && hero.heading !== 'Big title' },
+    { id: 'theme', label: 'Pick a colour theme', stars: 10, done: site.theme !== STARTER_SITE.theme },
+    { id: 'picture', label: 'Add a picture', stars: 10, done: has('image') },
+    { id: 'paragraph', label: 'Write a paragraph (20+ letters)', stars: 10, done: site.sections.some((s) => s.type === 'text' && s.text.length >= 20 && s.text !== 'Write a paragraph here.') },
+    { id: 'button', label: 'Add a button', stars: 10, done: has('button') },
+    { id: 'share', label: 'Share it with your teacher', stars: 50, done: shared },
+  ];
+}

@@ -1,7 +1,9 @@
 import {
   CATALOG_QUIZZES,
   CATALOG_LESSONS,
+  GAME_IDS,
   GameRejected,
+  scoreGame,
   GradingError,
   SubmitGameInput,
   SubmitQuizInput,
@@ -215,7 +217,7 @@ export async function submitQuiz(ctx: Ctx, input: unknown) {
 
 export async function startGame(ctx: Ctx, input: unknown) {
   const data = parse(
-    z.object({ orgId: z.string(), gameId: z.enum(['math-race', 'typing-ninja', 'word-hunter']), level: z.number().int().min(1).max(10), classId: z.string().nullish().transform((v) => v ?? undefined) }),
+    z.object({ orgId: z.string(), gameId: z.enum(GAME_IDS), level: z.number().int().min(1).max(10), classId: z.string().nullish().transform((v) => v ?? undefined) }),
     input,
   );
   const me = requireMember(ctx, data.orgId, ['student']);
@@ -255,9 +257,7 @@ export async function submitGame(ctx: Ctx, input: unknown) {
     const lastT = Math.max(0, ...moves.map((m: { t?: number }) => m.t ?? 0));
     // The real elapsed time on the server must cover the claimed move times.
     if (lastT > ctx.now - s.startedAt + 3000) throw new GameRejected('Move times do not match the session clock.');
-    if (data.gameId === 'math-race') result = scoreMathRace(s.seed, s.level, moves as MathMove[]);
-    else if (data.gameId === 'typing-ninja') result = scoreTypingNinja(s.seed, s.level, moves as TypingMove[]);
-    else result = scoreWordHunter(s.seed, s.level, moves as HuntMove[]);
+    result = scoreGame(data.gameId, s.seed, s.level, moves);
   } catch (e) {
     if (e instanceof GameRejected || e instanceof TypeError) {
       await ctx.store.set(path, { ...s, status: 'rejected', submittedAt: ctx.now, detail: { reason: (e as Error).message } });

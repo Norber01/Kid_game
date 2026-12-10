@@ -10,6 +10,10 @@ const STYLE: Record<string, string> = {
   'math-race': 'bg-gradient-to-br from-sky to-teal text-white',
   'typing-ninja': 'bg-gradient-to-br from-ink to-plum text-white',
   'word-hunter': 'bg-gradient-to-br from-sun to-orange text-ink',
+  'pizza-fractions': 'bg-gradient-to-br from-orange to-tomato text-white',
+  'word-builder': 'bg-gradient-to-br from-teal to-leaf text-white',
+  'robot-coder': 'bg-gradient-to-br from-plum to-sky text-white',
+  'memory-match': 'bg-gradient-to-br from-sun-soft to-sun text-ink',
 };
 
 export default function GameZone() {
@@ -18,7 +22,7 @@ export default function GameZone() {
     <LearnerShell>
       <div className="mx-auto max-w-6xl">
         <SectionTitle emoji="🎮" title="Game Zone" />
-        <div className="grid gap-5 md:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {GAMES.map((g) => (
             <Link
               key={g.id}
@@ -30,7 +34,7 @@ export default function GameZone() {
               <div className="mt-4 font-display text-3xl font-extrabold">{g.name}</div>
               <p className="mt-1 opacity-90">{g.blurb}</p>
               <div className="mt-auto flex items-center justify-between pt-4">
-                <span className="rounded-full bg-white/90 px-3 py-1 text-sm font-bold text-ink">🏆 Best: {me?.progress?.gameBest[g.id] ?? '—'}</span>
+                <span className="rounded-full bg-white/90 px-3 py-1 text-sm font-bold text-ink">{g.subject} · 🏆 {me?.progress?.gameBest[g.id] ?? '—'}</span>
                 <span className="rounded-full border-2 border-ink bg-white px-4 py-1 font-display font-bold text-ink">Play ▶</span>
               </div>
             </Link>

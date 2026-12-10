@@ -4,8 +4,8 @@ import type { ProjectDoc } from '@funpath/core';
 import { useEffect, useRef, useState } from 'react';
 import { BlockEditor, GamePreview, type GameProgram } from '@/components/block-editor';
 import { LearnerShell } from '@/components/shell';
-import { SiteEditor, SitePreview, STARTER_SITE, type SiteData } from '@/components/site-builder';
-import { Button, Card, ErrorNote, inputCls, Pill, SectionTitle, timeAgo, Toast } from '@/components/ui';
+import { SiteEditor, siteMissions, SitePreview, siteToCode, STARTER_SITE, type SiteData } from '@/components/site-builder';
+import { Button, Card, Confetti, ErrorNote, inputCls, Pill, SectionTitle, timeAgo, Toast } from '@/components/ui';
 import { useLearner } from '@/lib/learner';
 import { useList, useSession } from '@/lib/session';
 
@@ -102,6 +102,8 @@ function Editor({ start, onClose }: { start: Editing; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [shared, setShared] = useState(false);
+  const [codeView, setCodeView] = useState(false);
   const [previewProgram, setPreviewProgram] = useState<GameProgram | null>(program);
   useEffect(() => {
     const t = setTimeout(() => setPreviewProgram(program), 500);
@@ -131,8 +133,7 @@ function Editor({ start, onClose }: { start: Editing; onClose: () => void }) {
     if (!pid) return;
     try {
       await backend!.call('submitProject', { orgId: me.orgId, projectId: pid });
-      setToast('Sent to your teacher for review! 🚀');
-      setTimeout(onClose, 1200);
+      setShared(true);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -172,14 +173,97 @@ function Editor({ start, onClose }: { start: Editing; onClose: () => void }) {
           </div>
         </div>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-2">
-          <SiteEditor site={site} onChange={setSite} />
+        <div className="grid gap-5 lg:grid-cols-[1fr_1.1fr]">
+          <div>
+            <Missions site={site} shared={shared} />
+            <SiteEditor site={site} onChange={setSite} />
+          </div>
           <div className="lg:sticky lg:top-6 lg:self-start">
-            <SitePreview site={site} />
+            <div className="mb-2 flex items-center justify-between">
+              <div className="flex rounded-full border-2 border-ink bg-white p-0.5 text-sm font-bold">
+                <button className={`rounded-full px-3 py-1 ${!codeView ? 'bg-sun' : ''}`} onClick={() => setCodeView(false)}>
+                  🎨 My page
+                </button>
+                <button className={`rounded-full px-3 py-1 ${codeView ? 'bg-ink text-white' : ''}`} onClick={() => setCodeView(true)}>
+                  ⇄ See the code
+                </button>
+              </div>
+              <span className="text-xs text-muted">{codeView ? 'Every block is real HTML and CSS.' : 'Updates as you type.'}</span>
+            </div>
+            {codeView ? <CodeView site={site} /> : <SitePreview site={site} />}
           </div>
         </div>
       )}
+      {shared ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-4">
+          <Confetti show />
+          <Card className="animate-pop max-w-md text-center">
+            <div className="text-7xl">{start.type === 'game' ? '🎮' : '🎉'}</div>
+            <h2 className="mt-2 text-3xl font-extrabold">{start.type === 'game' ? 'Your game is shared!' : 'Your website is live!'}</h2>
+            <p className="mt-2 text-muted">
+              Your teacher will look at it. Once they approve it, everyone in the Gallery can see it (with a secret code name, never your real name).
+            </p>
+            <div className="mt-3 inline-block rounded-full border-2 border-ink bg-sun px-3 py-1 font-bold">🏅 {start.type === 'game' ? 'Game Maker' : 'Web Designer'} · +50 ⭐</div>
+            <div className="mt-5">
+              <Button size="lg" onClick={onClose}>
+                Back to my projects
+              </Button>
+            </div>
+          </Card>
+        </div>
+      ) : null}
       <Toast message={toast} onDone={() => setToast(null)} />
+    </div>
+  );
+}
+
+function Missions({ site, shared }: { site: SiteData; shared: boolean }) {
+  const missions = siteMissions(site, shared);
+  const stars = missions.filter((m) => m.done).reduce((a, m) => a + m.stars, 0);
+  return (
+    <div className="mb-4 rounded-2xl border-2 border-ink bg-white p-3">
+      <div className="flex items-center justify-between">
+        <div className="font-display text-lg font-bold">🎯 Missions</div>
+        <span className="rounded-full bg-sun px-2 py-0.5 text-sm font-bold">⭐ {stars}</span>
+      </div>
+      <ul className="mt-2 grid gap-1 sm:grid-cols-2">
+        {missions.map((m) => (
+          <li key={m.id} className={`flex items-center gap-2 rounded-lg px-2 py-1 text-sm ${m.done ? 'bg-leaf-soft font-bold' : 'bg-paper'}`}>
+            <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 text-xs ${m.done ? 'border-leaf bg-leaf text-white' : 'border-ink/30'}`}>{m.done ? '✓' : ''}</span>
+            <span className="flex-1">{m.label}</span>
+            <span className="text-xs text-muted">+{m.stars}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function CodeView({ site }: { site: SiteData }) {
+  const { html, css } = siteToCode(site);
+  return (
+    <div className="overflow-hidden rounded-[22px] border-2 border-ink bg-[#101833] text-[13px] leading-relaxed">
+      <div className="flex items-center gap-1.5 border-b border-white/10 px-3 py-2">
+        <span className="h-2.5 w-2.5 rounded-full bg-tomato" />
+        <span className="h-2.5 w-2.5 rounded-full bg-sun" />
+        <span className="h-2.5 w-2.5 rounded-full bg-leaf" />
+        <span className="ml-2 font-mono text-xs text-white/60">index.html</span>
+      </div>
+      <pre className="max-h-[28rem] overflow-auto p-4 font-mono whitespace-pre-wrap">
+        {html.split(/(<\/?[a-z0-9]+[^>]*>)/g).map((part, i) =>
+          part.startsWith('<') ? (
+            <span key={i} className="text-[#FF9E5E]">
+              {part}
+            </span>
+          ) : (
+            <span key={i} className="text-white">
+              {part}
+            </span>
+          ),
+        )}
+        {'\n\n'}
+        <span className="text-[#7FE3D6]">{css}</span>
+      </pre>
     </div>
   );
 }
