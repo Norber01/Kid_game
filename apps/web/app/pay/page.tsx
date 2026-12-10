@@ -15,6 +15,16 @@ export default function FakeCheckout() {
   const back = useParam('back');
   const [network, setNetwork] = useState('MTN MoMo');
   const [busy, setBusy] = useState(false);
+  // The live app pays through Paystack; this practice page only works in the demo and local tests.
+  const practice = process.env.NEXT_PUBLIC_FUNPATH_MODE !== 'firebase' || process.env.NEXT_PUBLIC_USE_EMULATORS === 'true';
+  if (!practice)
+    return (
+      <div className="dots grid min-h-screen place-items-center px-4">
+        <Card className="max-w-md text-center">
+          <p>Payments happen on Paystack. Go back to Plan &amp; billing and press Pay.</p>
+        </Card>
+      </div>
+    );
 
   const done = () => {
     if (!back || !reference) return;

@@ -72,9 +72,11 @@ jobs:
 
       # ---------- Website ----------
       - name: Build the website
+        if: env.HAS_FIREBASE == 'true'
         env:
           NEXT_TELEMETRY_DISABLED: 1
-          NEXT_PUBLIC_FUNPATH_MODE: ${{ vars.FUNPATH_MODE || 'demo' }}
+          # The live app only. The demo is never published: it exists for local trying-out and tests.
+          NEXT_PUBLIC_FUNPATH_MODE: firebase
           NEXT_PUBLIC_FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
           NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_PROJECT_ID && format('{0}.firebaseapp.com', vars.FIREBASE_PROJECT_ID) || '' }}
           NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
@@ -85,7 +87,8 @@ jobs:
         run: pnpm --filter web build
 
       - name: Publish the website to Cloudflare Pages
-        if: env.HAS_CLOUDFLARE == 'true'
+        # Only once Firebase is connected: a live site with no accounts behind it would not work.
+        if: env.HAS_CLOUDFLARE == 'true' && env.HAS_FIREBASE == 'true'
         run: |
           npx --yes wrangler@4 pages project create "$PAGES_PROJECT" --production-branch main 2>/dev/null || true
           npx --yes wrangler@4 pages deploy apps/web/out --project-name "$PAGES_PROJECT" --branch main --commit-dirty=true
@@ -112,7 +115,7 @@ jobs:
             echo "| Part | Status |"
             echo "| --- | --- |"
             echo "| Firebase rules + functions | $([ "$HAS_FIREBASE" = true ] && echo '✅ deployed' || echo '⏭️ skipped: add FIREBASE_SERVICE_ACCOUNT secret and FIREBASE_PROJECT_ID variable') |"
-            echo "| Website | $([ "$HAS_CLOUDFLARE" = true ] && echo "✅ https://$PAGES_PROJECT.pages.dev" || echo '⏭️ skipped: add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets') |"
+            echo "| Website (live) | $([ "$HAS_CLOUDFLARE" = true ] && [ "$HAS_FIREBASE" = true ] && echo "✅ https://$PAGES_PROJECT.pages.dev" || echo '⏭️ waiting: needs the Cloudflare secrets AND Firebase (FIREBASE_SERVICE_ACCOUNT + FIREBASE_PROJECT_ID)') |"
             echo "| Online payments | $([ -n "$PAYSTACK_ON" ] && echo '✅ Paystack key set' || echo '⏭️ off: add PAYSTACK_SECRET_KEY secret (schools can still be opened by hand)') |"
             echo "| Media Worker | $([ "$HAS_MEDIA" = true ] && echo '✅ deployed' || echo '⏭️ skipped (optional)') |"
           } >> "$GITHUB_STEP_SUMMARY"
