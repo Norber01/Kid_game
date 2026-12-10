@@ -4,7 +4,7 @@ import type { GalleryDoc } from '@funpath/core';
 import { REACTIONS } from '@funpath/core';
 import { useState } from 'react';
 import { GamePreview } from '@/components/block-editor';
-import { Shell, LEARNER_NAV, TEACHER_NAV } from '@/components/shell';
+import { Shell, LEARNER_NAV, staffNav } from '@/components/shell';
 import { SitePreview, type SiteData } from '@/components/site-builder';
 import { Button, Card, Empty, SectionTitle, Toast } from '@/components/ui';
 import { useList, useSession } from '@/lib/session';
@@ -13,7 +13,7 @@ export default function GalleryPage() {
   const { user } = useSession();
   const isStudent = user?.claims?.role === 'student';
   return (
-    <Shell allow={['student', 'teacher', 'centreAdmin', 'orgAdmin']} nav={isStudent ? LEARNER_NAV : TEACHER_NAV}>
+    <Shell allow={['student', 'teacher', 'centreAdmin', 'orgAdmin']} nav={isStudent ? LEARNER_NAV : staffNav(user?.claims?.role)}>
       <Gallery />
     </Shell>
   );

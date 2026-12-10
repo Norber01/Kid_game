@@ -115,6 +115,11 @@ service cloud.firestore {
           allow read: if managesClass(orgId, classId) || enrolled(orgId, classId);
           allow write: if false;
         }
+        // Graded results mirrored per class by functions, for teacher reports.
+        match /results/{attemptId} {
+          allow read: if managesClass(orgId, classId);
+          allow write: if false;
+        }
       }
 
       match /lessons/{lessonId} {

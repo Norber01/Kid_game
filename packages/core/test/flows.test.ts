@@ -113,6 +113,9 @@ describe('M4 done-when: server-graded quiz', () => {
     const r = await t.call(kofi, 'submitQuiz', { orgId: t.orgId, quizId: CATALOG_QUIZ.id, attemptId: again.attemptId, answers: { q1: '15', q6: 12, q9: 15 } });
     expect(r.score).toBe(3);
     expect(r.xp).toBeGreaterThan(0);
+    // Practice attempts still reach the class report, without answers.
+    const results = await t.store.list<{ uid: string; percent: number; detail?: unknown }>(`orgs/${t.orgId}/classes/${t.cls.classId}/results`);
+    expect(results.some((x) => x.id === again.attemptId && x.data.uid === kofi && x.data.detail === undefined)).toBe(true);
     await expectCode(t.call(kofi, 'submitQuiz', { orgId: t.orgId, quizId: CATALOG_QUIZ.id, attemptId: again.attemptId, answers: {} }), 'failed-precondition');
     await expectCode(t.call(t.learners[1]!, 'submitQuiz', { orgId: t.orgId, quizId: CATALOG_QUIZ.id, attemptId: again.attemptId, answers: {} }), 'not-found');
   });

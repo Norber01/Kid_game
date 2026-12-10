@@ -1,4 +1,5 @@
 import {
+  CATALOG_QUIZZES,
   CATALOG_LESSONS,
   GameRejected,
   GradingError,
@@ -35,7 +36,11 @@ async function loadProgress(ctx: Ctx, orgId: string, uid: string): Promise<Progr
 }
 
 async function requireEnrolled(ctx: Ctx, orgId: string, classId: string | undefined, uid: string): Promise<string[]> {
-  if (!classId) return [];
+  if (!classId) {
+    // Practice: report to every class the learner is in, so their teachers see it.
+    const m = await ctx.store.get<MemberDoc>(paths.member(orgId, uid));
+    return m?.classIds ?? [];
+  }
   const e = await ctx.store.get<EnrolmentDoc>(paths.enrolment(orgId, classId, uid));
   if (!e || e.status !== 'active') throw new CoreError('permission-denied', 'You are not in that class.');
   return [classId];
@@ -95,6 +100,15 @@ export async function findLesson(ctx: Ctx, orgId: string, lessonId: string): Pro
   return lesson;
 }
 
+/**
+ * Teachers read results per class, under the class path, so a Firestore rule can
+ * check the class from the path (a query cannot prove which class an attempt is in).
+ */
+async function mirrorResult(ctx: Ctx, orgId: string, attemptId: string, a: AttemptDoc) {
+  const { detail: _detail, seed: _seed, ...summary } = a;
+  for (const classId of a.classIds) await ctx.store.set(`${paths.class(orgId, classId)}/results/${attemptId}`, summary);
+}
+
 export async function completeLesson(ctx: Ctx, input: unknown) {
   const data = parse(
     z.object({ orgId: z.string(), lessonId: z.string(), classId: z.string().optional(), checkAnswers: z.record(z.string(), z.string()) }),
@@ -123,6 +137,7 @@ export async function completeLesson(ctx: Ctx, input: unknown) {
     percent: checks.length ? Math.round((correct / checks.length) * 100) : 100,
   };
   await ctx.store.set(paths.attempt(data.orgId, attemptId), attempt);
+  await mirrorResult(ctx, data.orgId, attemptId, attempt);
   const xp = await awardXp(ctx, data.orgId, me.uid, 'lesson', xpForLesson(correct, checks.length), `lesson_${data.lessonId}`, `Finished "${lesson.title}"`, (p) => {
     if (!p.lessonsDone.includes(data.lessonId)) p.lessonsDone.push(data.lessonId);
   });
@@ -180,7 +195,7 @@ export async function submitQuiz(ctx: Ctx, input: unknown) {
     }
     throw e;
   }
-  await ctx.store.set(path, {
+  const graded: AttemptDoc = {
     ...attempt,
     status: 'graded',
     submittedAt: ctx.now,
@@ -188,7 +203,9 @@ export async function submitQuiz(ctx: Ctx, input: unknown) {
     maxScore: result.maxScore,
     percent: result.percent,
     detail: { late: result.late, correct: result.questions.map((q) => q.correct) },
-  });
+  };
+  await ctx.store.set(path, graded);
+  await mirrorResult(ctx, data.orgId, data.attemptId, graded);
   const xp = await awardXp(ctx, data.orgId, me.uid, 'quiz', xpForQuiz(result.percent), `quiz_${data.attemptId}`, `Quiz "${quiz.title}": ${result.percent}%`, (p) => {
     p.quizBest[data.quizId] = Math.max(p.quizBest[data.quizId] ?? 0, result.percent);
   });
@@ -248,7 +265,9 @@ export async function submitGame(ctx: Ctx, input: unknown) {
     }
     throw e;
   }
-  await ctx.store.set(path, { ...s, status: 'graded', submittedAt: ctx.now, score: result.score, detail: result });
+  const graded: AttemptDoc = { ...s, status: 'graded', submittedAt: ctx.now, score: result.score, detail: result };
+  await ctx.store.set(path, graded);
+  await mirrorResult(ctx, data.orgId, data.sessionId, graded);
   const xp = await awardXp(ctx, data.orgId, me.uid, 'game', xpForGame(result.score), `game_${data.sessionId}`, `${data.gameId}: ${result.score} points`, (p) => {
     p.gameBest[data.gameId] = Math.max(p.gameBest[data.gameId] ?? 0, result.score);
   });
@@ -261,6 +280,8 @@ export async function saveQuiz(ctx: Ctx, input: unknown) {
   requireMember(ctx, data.orgId, ['teacher', 'centreAdmin', 'orgAdmin']);
   const quiz = data.quiz as Quiz;
   if (!quiz?.id || !Array.isArray(quiz.questions)) throw new CoreError('invalid-argument', 'Quiz is incomplete.');
+  if (CATALOG_QUIZZES.some((q) => q.quiz.id === quiz.id)) throw new CoreError('permission-denied', 'Starter quizzes cannot be changed. Save a copy with a new id.');
+  if (!/^[a-z0-9-]{3,64}$/.test(quiz.id) || quiz.questions.length < 1 || quiz.questions.length > 50) throw new CoreError('invalid-argument', 'Quiz needs a simple id and 1–50 questions.');
   for (const q of quiz.questions) if (!data.keys[q.id]) throw new CoreError('invalid-argument', `Question ${q.id} has no answer.`);
   await ctx.store.set(paths.quiz(data.orgId, quiz.id), quiz);
   await ctx.store.set(paths.quizKeys(data.orgId, quiz.id), { keys: data.keys });

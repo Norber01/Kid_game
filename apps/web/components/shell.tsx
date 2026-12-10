@@ -39,6 +39,9 @@ export const ADMIN_NAV: NavItem[] = [
   { href: '/admin/', label: 'Overview', emoji: '📊' },
   { href: '/admin/people/', label: 'People', emoji: '👥' },
   { href: '/teach/', label: 'Classes', emoji: '🏫' },
+  { href: '/teach/learners/', label: 'Learners', emoji: '🧑🏾‍🎓' },
+  { href: '/teach/quizzes/', label: 'Quiz bank', emoji: '🎯' },
+  { href: '/learn/gallery/', label: 'Gallery', emoji: '🖼️' },
   { href: '/admin/billing/', label: 'Plan & billing', emoji: '💳', soon: true },
 ];
 
@@ -161,11 +164,19 @@ export const LearnerShell = ({ children }: { children: ReactNode }) => (
   </Shell>
 );
 
-export const TeacherShell = ({ children }: { children: ReactNode }) => (
-  <Shell allow={['teacher', 'centreAdmin', 'orgAdmin']} nav={TEACHER_NAV}>
-    {children}
-  </Shell>
-);
+/** Staff pages: admins keep their own menu when they visit class pages. */
+export function staffNav(role: Role | undefined): NavItem[] {
+  return role === 'centreAdmin' || role === 'orgAdmin' ? ADMIN_NAV : TEACHER_NAV;
+}
+
+export function TeacherShell({ children }: { children: ReactNode }) {
+  const { user } = useSession();
+  return (
+    <Shell allow={['teacher', 'centreAdmin', 'orgAdmin']} nav={staffNav(user?.claims?.role)}>
+      {children}
+    </Shell>
+  );
+}
 
 export const AdminShell = ({ children }: { children: ReactNode }) => (
   <Shell allow={['centreAdmin', 'orgAdmin']} nav={ADMIN_NAV}>
