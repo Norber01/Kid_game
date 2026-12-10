@@ -1,0 +1,8 @@
+{
+  "name": "sandbox",
+  "private": true,
+  "description": "Static runtime for student games. Deployed to its own domain (e.g. play.funpath-usercontent.org) and loaded in <iframe sandbox=\"allow-scripts\"> without allow-same-origin.",
+  "scripts": {
+    "build": "mkdir -p ../web/public/sandbox && cp game.html runtime.js _headers ../web/public/sandbox/"
+  }
+}

@@ -1,0 +1,97 @@
+@import 'tailwindcss';
+
+/* FuNPath brand: navy #142050, orange #FF7A1A, teal #14B8A6, sun #FFC83D on warm cream. */
+@theme {
+  --color-paper: #fdf6ec;
+  --color-ink: #142050;
+  --color-muted: #5d6585;
+  --color-sun: #ffc83d;
+  --color-sun-soft: #fff3cf;
+  --color-leaf: #0e9384;
+  --color-leaf-soft: #d5f5f0;
+  --color-tomato: #f26d0f;
+  --color-tomato-soft: #ffe6d3;
+  --color-sky: #2563eb;
+  --color-sky-soft: #dfeafd;
+  --color-plum: #7b4bd6;
+  --color-plum-soft: #ece4fb;
+  --color-line: #ece3d3;
+  --color-teal: #14b8a6;
+  --color-orange: #ff7a1a;
+  --color-navy: #142050;
+  --font-display: 'Baloo 2', 'Nunito', ui-rounded, 'Segoe UI Rounded', system-ui, sans-serif;
+  --font-sans: 'Nunito', ui-rounded, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --radius-blob: 28px;
+  --shadow-pop: 0 4px 0 0 rgba(20, 32, 80, 0.95);
+  --shadow-card: 0 1px 0 rgba(20, 32, 80, 0.04), 0 8px 24px -12px rgba(20, 32, 80, 0.18);
+}
+
+html,
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+/* Brand stripe (orange, sun, teal, navy) used as a divider and header accent. */
+.kente {
+  background: repeating-linear-gradient(
+    90deg,
+    #ff7a1a 0 22px,
+    #ffc83d 22px 34px,
+    #14b8a6 34px 48px,
+    #142050 48px 54px
+  );
+}
+
+.dots {
+  background-image: radial-gradient(rgba(20, 32, 80, 0.07) 1.2px, transparent 1.2px);
+  background-size: 18px 18px;
+}
+
+.btn-pop {
+  box-shadow: var(--shadow-pop);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.btn-pop:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 0 rgba(20, 32, 80, 0.95);
+}
+
+@keyframes pop-in {
+  0% { transform: scale(0.6); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.animate-pop { animation: pop-in 0.35s ease-out both; }
+
+@keyframes float {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-10px) rotate(3deg); }
+}
+.animate-float { animation: float 4s ease-in-out infinite; }
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+.animate-shake { animation: shake 0.3s ease-in-out; }
+
+@keyframes confetti-fall {
+  0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(105vh) rotate(720deg); opacity: 0.8; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float, .animate-pop, .animate-shake { animation: none; }
+}

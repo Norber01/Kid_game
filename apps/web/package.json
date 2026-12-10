@@ -1,0 +1,33 @@
+{
+  "name": "web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "npx serve out -l 3000",
+    "typecheck": "tsc --noEmit",
+    "prebuild": "pnpm --filter sandbox build && mkdir -p public/blockly-media && cp -r node_modules/blockly/media/. public/blockly-media/",
+    "predev": "pnpm --filter sandbox build && mkdir -p public/blockly-media && cp -r node_modules/blockly/media/. public/blockly-media/"
+  },
+  "dependencies": {
+    "@fontsource/baloo-2": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
+    "@funpath/core": "workspace:*",
+    "@funpath/shared": "workspace:*",
+    "@funpath/sim": "workspace:*",
+    "blockly": "^12.5.1",
+    "firebase": "^13.5.0",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3"
+  }
+}

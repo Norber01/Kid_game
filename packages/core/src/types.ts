@@ -1,0 +1,201 @@
+import type { Role } from '@funpath/shared';
+import type { ChallengeConfig, Decision, VentureState, VentureScore } from '@funpath/sim';
+
+export interface UserDoc {
+  displayName: string;
+  accountType: 'staff' | 'learner';
+  defaultOrgId: string;
+  ageBand: 'under13' | '13to17' | 'adult' | 'unknown';
+  createdAt: number;
+}
+
+export interface OrgDoc {
+  name: string;
+  slug: string;
+  centreWord: string;
+  country: string;
+  educationSystemId: string;
+  plan: 'pilot' | 'basic' | 'school';
+  status: 'active' | 'readOnly';
+  limits: { seats: number };
+  ownerUid: string;
+  createdAt: number;
+}
+
+export interface CentreDoc {
+  name: string;
+  region: string;
+  adminIds: string[];
+}
+
+export interface MemberDoc {
+  role: Role;
+  centreIds: string[];
+  status: 'active' | 'suspended';
+  displayName: string;
+  username?: string;
+  /** Classes a learner is enrolled in (maintained by functions). */
+  classIds?: string[];
+  createdAt: number;
+  createdBy: string;
+}
+
+export interface LearnerProfileDoc {
+  legalName: string;
+  birthYear: number;
+  level: string;
+  guardianContact: string;
+  centreId: string;
+  consent: { recorded: boolean; by: string; at: number };
+}
+
+export interface ClassDoc {
+  centreId: string;
+  name: string;
+  level: string;
+  subjects: string[];
+  teacherIds: string[];
+  joinCode: string;
+  archived: boolean;
+  createdAt: number;
+  emoji: string;
+}
+
+export interface EnrolmentDoc {
+  displayName: string;
+  joinedAt: number;
+  status: 'active' | 'removed';
+  via: 'code' | 'teacher';
+}
+
+export interface AnnouncementDoc {
+  text: string;
+  authorUid: string;
+  authorName: string;
+  createdAt: number;
+}
+
+export type AssignmentType = 'lesson' | 'quiz' | 'game' | 'business' | 'project';
+
+export interface AssignmentDoc {
+  type: AssignmentType;
+  refId: string;
+  title: string;
+  emoji: string;
+  dueAt: number;
+  createdAt: number;
+  createdBy: string;
+}
+
+export interface AttemptDoc {
+  uid: string;
+  displayName: string;
+  classIds: string[];
+  kind: 'quiz' | 'game' | 'lesson';
+  refId: string;
+  status: 'started' | 'graded' | 'rejected';
+  serverGraded: true;
+  startedAt: number;
+  submittedAt?: number;
+  score?: number;
+  maxScore?: number;
+  percent?: number;
+  /** Game sessions: the server-issued seed and level. */
+  seed?: string;
+  level?: number;
+  detail?: unknown;
+}
+
+export interface ProgressDoc {
+  uid: string;
+  displayName: string;
+  centreIds: string[];
+  xp: number;
+  lessonsDone: string[];
+  quizBest: Record<string, number>;
+  gameBest: Record<string, number>;
+  badges: string[];
+  streak: { days: number; lastDay: string };
+  xpToday: { day: string; bySource: Record<string, number> };
+  updatedAt: number;
+}
+
+export interface XpEntryDoc {
+  uid: string;
+  source: string;
+  amount: number;
+  refId: string;
+  at: number;
+  memo: string;
+}
+
+export interface BizChallengeDoc {
+  classId: string;
+  title: string;
+  config: ChallengeConfig;
+  /** Current open round; > config.rounds when finished. */
+  round: number;
+  status: 'open' | 'finished';
+  createdBy: string;
+  createdAt: number;
+  /** Rebuilt by the server after every round, so learners never read each other's ventures. */
+  leaderboard: { ventureId: string; displayName: string; total: number; rank: number; cash: number }[];
+}
+
+export interface VentureDoc {
+  uid: string;
+  displayName: string;
+  state: VentureState;
+  updatedAt: number;
+  score?: VentureScore;
+}
+
+export interface DecisionDoc {
+  round: number;
+  decision: Decision;
+  submittedAt: number;
+}
+
+export type ProjectType = 'game' | 'website';
+
+export interface ProjectDoc {
+  ownerUid: string;
+  ownerName: string;
+  pseudonym: string;
+  classId: string | null;
+  type: ProjectType;
+  title: string;
+  status: 'draft' | 'submitted' | 'approved' | 'changesRequested';
+  /** Game: Blockly-style program JSON; website: list of sections. */
+  data: unknown;
+  feedback?: string;
+  updatedAt: number;
+}
+
+export interface GalleryDoc {
+  orgId: string;
+  projectId: string;
+  pseudonym: string;
+  title: string;
+  type: ProjectType;
+  scope: 'org' | 'platform';
+  data: unknown;
+  reactions: Record<string, number>;
+  approvedBy: string;
+  approvedAt: number;
+  hidden: boolean;
+}
+
+export interface RollupDoc {
+  day: string;
+  centres: Record<string, { name: string; learners: number; xp: number; lessons: number; avgQuiz: number; activeToday: number }>;
+  builtAt: number;
+}
+
+export interface AuditDoc {
+  at: number;
+  actorUid: string;
+  orgId: string;
+  action: string;
+  target: string;
+}

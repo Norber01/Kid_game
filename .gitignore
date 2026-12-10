@@ -1,0 +1,15 @@
+node_modules/
+.next/
+out/
+dist/
+lib/
+*.log
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+.env*.local
+coverage/
+next-env.d.ts
+*.tsbuildinfo
+apps/web/public/sandbox/
+apps/web/public/blockly-media/

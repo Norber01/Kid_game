@@ -1,0 +1,196 @@
+rules_version = '2';
+
+// FuNPath security rules.
+// 1. Every tenant record lives under orgs/{orgId}; the caller's orgId claim must match.
+// 2. Roles narrow access further (teacher -> own classes, centre admin -> own centre).
+// 3. Anything that changes a score, grade, XP, coins or membership is written by
+//    Cloud Functions only: clients are denied.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() { return request.auth != null; }
+    function claims() { return request.auth.token; }
+    function inOrg(orgId) { return signedIn() && claims().orgId == orgId; }
+    function role() { return claims().role; }
+    function isRole(orgId, r) { return inOrg(orgId) && role() == r; }
+    function isStaff(orgId) { return inOrg(orgId) && role() in ['teacher', 'centreAdmin', 'orgAdmin']; }
+    function isOrgAdmin(orgId) { return isRole(orgId, 'orgAdmin'); }
+    function inCentre(centreId) { return centreId in claims().centreIds; }
+    function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
+
+    function classDoc(orgId, classId) {
+      return get(/databases/$(database)/documents/orgs/$(orgId)/classes/$(classId)).data;
+    }
+    // Teacher: own classes. Centre admin: classes in own centre. Org admin: all.
+    function managesClass(orgId, classId) {
+      let c = classDoc(orgId, classId);
+      return isOrgAdmin(orgId)
+        || (isRole(orgId, 'centreAdmin') && inCentre(c.centreId))
+        || (isRole(orgId, 'teacher') && request.auth.uid in c.teacherIds);
+    }
+    function enrolled(orgId, classId) {
+      return inOrg(orgId) && exists(/databases/$(database)/documents/orgs/$(orgId)/classes/$(classId)/enrolments/$(request.auth.uid));
+    }
+    // Staff who can see a learner's work: org admin, or a centre admin / teacher sharing a centre.
+    function seesLearner(orgId, learnerCentreIds) {
+      return isOrgAdmin(orgId)
+        || (isStaff(orgId) && learnerCentreIds.hasAny(claims().centreIds));
+    }
+
+    // ---------- platform ----------
+    match /users/{uid} {
+      allow read: if isSelf(uid);
+      allow write: if false;
+    }
+    match /educationSystems/{id} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+    match /catalog/{kind}/items/{id} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+    match /joinCodes/{code} {
+      allow read, write: if false;
+    }
+    match /gallery/{itemId} {
+      allow read: if signedIn() && resource.data.hidden == false
+        && (resource.data.scope == 'platform' || inOrg(resource.data.orgId));
+      allow write: if false;
+      match /reactors/{uid} { allow read, write: if false; }
+    }
+    match /reports/{id} {
+      allow create: if signedIn()
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.keys().hasOnly(['itemId', 'orgId', 'reason', 'by', 'at', 'status'])
+        && request.resource.data.status == 'open';
+      allow read, update, delete: if false;
+    }
+    match /auditLog/{id} {
+      allow read: if signedIn() && isOrgAdmin(resource.data.orgId);
+      allow write: if false;
+    }
+
+    // ---------- tenant data ----------
+    match /orgs/{orgId} {
+      allow read: if inOrg(orgId);
+      allow write: if false;
+
+      match /centres/{centreId} {
+        allow read: if inOrg(orgId);
+        allow update: if isOrgAdmin(orgId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'region']);
+        allow create, delete: if false;
+      }
+
+      match /members/{uid} {
+        allow read: if isSelf(uid) && inOrg(orgId) || isStaff(orgId);
+        allow write: if false;
+      }
+
+      match /learnerProfiles/{uid} {
+        allow read: if (isSelf(uid) && inOrg(orgId))
+          || isOrgAdmin(orgId)
+          || (isStaff(orgId) && inCentre(resource.data.centreId));
+        allow write: if false;
+      }
+
+      match /classes/{classId} {
+        allow read: if isStaff(orgId) || enrolled(orgId, classId);
+        // Teachers may rename or archive their own classes; codes and ownership change via functions.
+        allow update: if managesClass(orgId, classId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'subjects', 'level']);
+        allow create, delete: if false;
+
+        match /enrolments/{uid} {
+          allow read: if managesClass(orgId, classId) || (isSelf(uid) && inOrg(orgId));
+          allow write: if false;
+        }
+        match /announcements/{id} {
+          allow read: if managesClass(orgId, classId) || enrolled(orgId, classId);
+          allow write: if false;
+        }
+        match /assignments/{id} {
+          allow read: if managesClass(orgId, classId) || enrolled(orgId, classId);
+          allow write: if false;
+        }
+        // Graded results mirrored per class by functions, for teacher reports.
+        match /results/{attemptId} {
+          allow read: if managesClass(orgId, classId);
+          allow write: if false;
+        }
+      }
+
+      match /lessons/{lessonId} {
+        allow read: if inOrg(orgId);
+        allow create, update: if isStaff(orgId)
+          && request.resource.data.keys().hasOnly(['id', 'title', 'subject', 'level', 'minutes', 'emoji', 'blocks', 'authorUid'])
+          && request.resource.data.authorUid == request.auth.uid;
+        allow delete: if isStaff(orgId) && resource.data.authorUid == request.auth.uid;
+      }
+
+      match /quizzes/{quizId} {
+        // Questions only: answers are in /keys, which learners can never read.
+        allow read: if inOrg(orgId);
+        allow write: if false;
+        match /keys/{doc} {
+          allow read: if isStaff(orgId);
+          allow write: if false;
+        }
+      }
+
+      match /attempts/{attemptId} {
+        allow read: if (inOrg(orgId) && resource.data.uid == request.auth.uid)
+          || isOrgAdmin(orgId)
+          || (isStaff(orgId) && resource.data.classIds.size() > 0 && managesClass(orgId, resource.data.classIds[0]));
+        allow write: if false;
+      }
+
+      match /progress/{uid} {
+        allow read: if (isSelf(uid) && inOrg(orgId)) || seesLearner(orgId, resource.data.centreIds);
+        allow write: if false;
+      }
+
+      match /xpLedger/{id} {
+        allow read: if (inOrg(orgId) && resource.data.uid == request.auth.uid) || isStaff(orgId);
+        allow write: if false;
+      }
+
+      match /rollups/{day} {
+        allow read: if isOrgAdmin(orgId) || isRole(orgId, 'centreAdmin');
+        allow write: if false;
+      }
+
+      match /bizChallenges/{challengeId} {
+        allow read: if isStaff(orgId) || enrolled(orgId, resource.data.classId);
+        allow write: if false;
+
+        match /ventures/{uid} {
+          allow read: if (isSelf(uid) && inOrg(orgId))
+            || managesClass(orgId, get(/databases/$(database)/documents/orgs/$(orgId)/bizChallenges/$(challengeId)).data.classId);
+          allow write: if false;
+          match /ledger/{entryId} {
+            allow read: if isSelf(uid) && inOrg(orgId) || isStaff(orgId);
+            allow write: if false;
+          }
+          match /decisions/{round} {
+            allow read: if isSelf(uid) && inOrg(orgId) || isStaff(orgId);
+            allow write: if false;
+          }
+        }
+      }
+
+      match /projects/{projectId} {
+        allow read: if (inOrg(orgId) && resource.data.ownerUid == request.auth.uid)
+          || (isStaff(orgId) && resource.data.classId != null && managesClass(orgId, resource.data.classId));
+        allow write: if false;
+      }
+
+      match /billing/{doc} {
+        allow read: if isOrgAdmin(orgId) || isRole(orgId, 'centreAdmin');
+        allow write: if false;
+      }
+    }
+  }
+}

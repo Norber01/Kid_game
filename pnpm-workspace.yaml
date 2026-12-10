@@ -1,0 +1,6 @@
+packages:
+  - apps/*
+  - functions
+  - workers/*
+  - packages/*
+  - tests/*
