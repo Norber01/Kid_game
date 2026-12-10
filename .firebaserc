@@ -1,0 +1,3 @@
+{
+  "projects": { "default": "funpath-dev", "dev": "funpath-dev", "prod": "funpath-prod" }
+}
