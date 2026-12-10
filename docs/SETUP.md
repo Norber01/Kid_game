@@ -67,11 +67,11 @@ The first functions deploy can take 5 to 10 minutes and may ask you to enable so
 4. Make one Pages project for the `main` branch (production values) and use **Preview** settings with the dev values.
 5. **Custom domains** → add `funpath.org` (or whichever domain you buy in step 6).
 
-## 5. The game sandbox domain: 10 min
+## 5. (Optional, later) A separate game sandbox domain: 10 min
 
-Student games must run on a **different domain** from the app, so a game can never read anyone's login.
+**You can skip this.** With one domain, student games already run isolated: blank origin, no network, no access to logins (see `apps/web/public/_headers`). A separate domain is an extra layer, worth adding if learners are ever allowed to write real JavaScript.
 
-1. Buy a cheap second domain, for example `funpath-usercontent.org` (step 6).
+1. Buy a cheap second domain, for example `funpath-usercontent.org`.
 2. Cloudflare → Pages → Create → connect the same repo → name `funpath-sandbox`:
    - Build command: *(leave empty)*
    - Build output directory: `apps/sandbox`
@@ -82,7 +82,7 @@ Student games must run on a **different domain** from the app, so a game can nev
 ## 6. Domains: 15 min
 
 - Main: `funpath.org` (and `funpath.africa` if you want it to redirect). Buy at Cloudflare Registrar (at cost) or any registrar, then point the nameservers at Cloudflare.
-- Sandbox: one separate domain (step 5).
+- Sandbox: only if you do the optional step 5.
 - After buying, update the allowed origins in `workers/media/wrangler.toml` and the authorised domains in Firebase.
 
 ## 7. Media storage (R2, for lesson pictures and uploads): 15 min
