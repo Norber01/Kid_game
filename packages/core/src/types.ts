@@ -1,4 +1,4 @@
-import type { Role } from '@funpath/shared';
+import type { AccountKind, Billing, Role } from '@funpath/shared';
 import type { ChallengeConfig, Decision, VentureState, VentureScore } from '@funpath/sim';
 
 export interface UserDoc {
@@ -15,11 +15,29 @@ export interface OrgDoc {
   centreWord: string;
   country: string;
   educationSystemId: string;
-  plan: 'pilot' | 'basic' | 'school';
+  /** A school/learning group, or a family paying for its own children. */
+  kind: AccountKind;
   status: 'active' | 'readOnly';
-  limits: { seats: number };
+  /** Nobody but the admin gets in until this is paid up. */
+  billing: Billing;
   ownerUid: string;
+  /** Families: the class every child is put in, so the parent sees their work. */
+  homeClassId?: string;
   createdAt: number;
+}
+
+export interface PaymentDoc {
+  planId: string;
+  amountPesewas: number;
+  currency: string;
+  status: 'pending' | 'paid' | 'failed';
+  method: 'paystack' | 'manual' | 'test';
+  by: string;
+  createdAt: number;
+  paidAt?: number;
+  /** Access ran to this time after the payment was applied. */
+  paidUntil?: number;
+  note?: string;
 }
 
 export interface CentreDoc {

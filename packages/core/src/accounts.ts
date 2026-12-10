@@ -1,18 +1,21 @@
 import {
   CATALOG_QUIZZES,
   CreateMemberInput,
+  ResetLearnerPasswordInput,
   SignupOrgInput,
+  secretWord,
   ageBand,
   creatableRoles,
   paths,
   type FunpathClaims,
 } from '@funpath/shared';
+import { addClassToMember, makeClass } from './classes';
 import { audit, newId, parse, requireAuth, requireMember } from './guards';
 import { CoreError, learnerEmail, type Ctx } from './store';
-import type { CentreDoc, LearnerProfileDoc, MemberDoc, OrgDoc, ProgressDoc, UserDoc } from './types';
+import type { CentreDoc, ClassDoc, EnrolmentDoc, LearnerProfileDoc, MemberDoc, OrgDoc, ProgressDoc, UserDoc } from './types';
 
 function slugify(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'org';
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 14).replace(/^-+|-+$/g, '') || 'org';
 }
 
 export function emptyProgress(uid: string, displayName: string, centreIds: string[], now: number): ProgressDoc {
@@ -32,35 +35,51 @@ export function emptyProgress(uid: string, displayName: string, centreIds: strin
 }
 
 /**
- * Self-service signup: any group names its own organisation and centres.
- * Whoever signs up becomes org admin (and, with one centre, its centre admin).
+ * Self-service signup for a school (or any learning group) or a family.
+ * Whoever signs up becomes its admin. Nothing opens up for teachers or
+ * learners until the organisation pays (see billing.ts).
  */
 export async function signupOrg(ctx: Ctx, input: unknown) {
   const uid = requireAuth(ctx);
   const data = parse(SignupOrgInput, input);
   if (ctx.claims?.orgId) throw new CoreError('failed-precondition', 'You already belong to an organisation.');
+  const family = data.kind === 'family';
+  const centres = family ? [{ name: 'Home', region: '' }] : data.centres;
+  if (!centres.length) throw new CoreError('invalid-argument', 'Add at least one centre.');
 
   const orgId = newId(ctx, 'o_');
   const org: OrgDoc = {
     name: data.orgName,
     slug: `${slugify(data.orgName)}-${orgId.slice(2, 6)}`,
-    centreWord: data.centreWord,
+    centreWord: family ? 'home' : data.centreWord,
     country: data.country,
     educationSystemId: data.educationSystemId,
-    plan: 'pilot',
+    kind: data.kind,
     status: 'active',
-    limits: { seats: 200 },
+    billing: { planId: null, paidUntil: 0, seats: 0 },
     ownerUid: uid,
     createdAt: ctx.now,
   };
   await ctx.store.create(paths.org(orgId), org);
 
   const centreIds: string[] = [];
-  for (const c of data.centres) {
+  for (const c of centres) {
     const centreId = newId(ctx, 'c_');
     centreIds.push(centreId);
-    const centre: CentreDoc = { name: c.name, region: c.region, adminIds: data.centres.length === 1 ? [uid] : [] };
+    const centre: CentreDoc = { name: c.name, region: c.region, adminIds: centres.length === 1 ? [uid] : [] };
     await ctx.store.create(paths.centre(orgId, centreId), centre);
+  }
+
+  if (family) {
+    // One class for the whole family, so the parent sees every child's work in one place.
+    const home = await makeClass(ctx, orgId, {
+      centreId: centreIds[0]!,
+      name: `${data.orgName} learners`,
+      level: 'P4',
+      subjects: ['Maths', 'English', 'Science', 'ICT', 'Business'],
+      teacherIds: [uid],
+    });
+    await ctx.store.set(paths.org(orgId), { ...org, homeClassId: home.classId });
   }
 
   const member: MemberDoc = {
@@ -103,6 +122,17 @@ export async function createMember(ctx: Ctx, input: unknown) {
   const org = await ctx.store.get<OrgDoc>(paths.org(data.orgId));
   if (!org) throw new CoreError('not-found', 'Organisation not found.');
   if (org.status !== 'active') throw new CoreError('failed-precondition', 'This organisation is read-only.');
+  if (org.kind === 'family' && data.role !== 'student')
+    throw new CoreError('permission-denied', 'A family account adds children only. Schools can add teachers.');
+  if (data.role === 'student') {
+    const learners = await ctx.store.list<MemberDoc>(`orgs/${data.orgId}/members`, [['role', '==', 'student']]);
+    const active = learners.filter((m) => m.data.status === 'active').length;
+    if (active >= org.billing.seats)
+      throw new CoreError(
+        'resource-exhausted',
+        `Your plan has ${org.billing.seats} learner places and they are all used. Choose a bigger plan on the billing page.`,
+      );
+  }
 
   let band: UserDoc['ageBand'] = 'adult';
   if (data.role === 'student') {
@@ -117,8 +147,8 @@ export async function createMember(ctx: Ctx, input: unknown) {
     throw new CoreError('invalid-argument', 'Staff accounts need an email address.');
   }
 
-  // A teacher-created learner gets a simple starter password they change with their teacher.
-  const password = data.role === 'student' ? `${data.username}-${Math.floor(ctx.random() * 9000 + 1000)}` : newId(ctx);
+  // Learners get an easy secret word (like "mango42"); staff never get a known password.
+  const password = data.role === 'student' ? secretWord(ctx.random) : newId(ctx);
   const uid = await ctx.auth.createUser({
     displayName: data.displayName,
     ...(data.role === 'student' ? { email: learnerEmail(data.username!, org.slug), username: data.username } : { email: data.email }),
@@ -165,9 +195,39 @@ export async function createMember(ctx: Ctx, input: unknown) {
   }
 
   await ctx.auth.setClaims(uid, { orgId: data.orgId, role: data.role, centreIds: data.centreIds });
+  if (data.role === 'student' && org.homeClassId) {
+    const enrolment: EnrolmentDoc = { displayName: data.displayName, joinedAt: ctx.now, status: 'active', via: 'teacher' };
+    await ctx.store.set(paths.enrolment(data.orgId, org.homeClassId, uid), enrolment);
+    await addClassToMember(ctx, data.orgId, uid, org.homeClassId);
+  }
   await audit(ctx, data.orgId, `member.create.${data.role}`, paths.member(data.orgId, uid));
   // Learners get a simple starter password for the teacher to hand over. Staff never get
   // a known password: they set their own from a one-time link the admin passes on.
   const setupLink = data.role === 'student' ? null : ((await ctx.auth.setupLink?.(data.email!)) ?? null);
   return { uid, username: data.username ?? null, starterPassword: data.role === 'student' ? password : null, setupLink };
+}
+
+/**
+ * A learner forgot their secret word: staff who look after them give a new one.
+ * Org admin: anyone. Centre admin: learners in their centre. Teacher: learners in their classes.
+ */
+export async function resetLearnerPassword(ctx: Ctx, input: unknown) {
+  const data = parse(ResetLearnerPasswordInput, input);
+  const caller = requireMember(ctx, data.orgId, ['teacher', 'centreAdmin', 'orgAdmin']);
+  const learner = await ctx.store.get<MemberDoc>(paths.member(data.orgId, data.uid));
+  if (!learner || learner.role !== 'student') throw new CoreError('not-found', 'Learner not found.');
+  let allowed = caller.role === 'orgAdmin';
+  if (caller.role === 'centreAdmin') allowed = learner.centreIds.some((c) => caller.centreIds.includes(c));
+  if (caller.role === 'teacher') {
+    for (const classId of learner.classIds ?? []) {
+      const cls = await ctx.store.get<ClassDoc>(paths.class(data.orgId, classId));
+      if (cls?.teacherIds.includes(caller.uid)) allowed = true;
+    }
+  }
+  if (!allowed) throw new CoreError('permission-denied', 'This learner is not in your classes.');
+  const password = secretWord(ctx.random);
+  await ctx.auth.setPassword(data.uid, password);
+  await ctx.auth.revokeSessions(data.uid);
+  await audit(ctx, data.orgId, 'member.resetPassword', paths.member(data.orgId, data.uid));
+  return { username: learner.username ?? null, starterPassword: password };
 }

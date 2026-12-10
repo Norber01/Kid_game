@@ -3,6 +3,7 @@
 import type { MemberDoc } from '@funpath/core';
 import { creatableRoles, ROLE_LABELS, type Role } from '@funpath/shared';
 import { useState } from 'react';
+import { AddLearner, ResetSecret } from '@/components/learner-accounts';
 import { AdminShell } from '@/components/shell';
 import { Button, Card, ErrorNote, Field, inputCls, Pill, SectionTitle, timeAgo, Toast } from '@/components/ui';
 import { useList, useSession } from '@/lib/session';
@@ -22,30 +23,56 @@ function People() {
   const s = useStaff();
   const members = useList<MemberDoc>(s ? `orgs/${s.orgId}/members` : null);
   const [filter, setFilter] = useState<Role | 'all'>('all');
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<'staff' | 'learner' | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   if (!s) return null;
   const isOrg = s.role === 'orgAdmin';
+  const family = s.org?.kind === 'family';
+  const seats = s.org?.billing.seats ?? 0;
+  const learnerCount = (members ?? []).filter((m) => m.data.role === 'student' && m.data.status === 'active').length;
   const visible = (members ?? []).filter((m) => isOrg || m.data.centreIds.some((c) => s.centreIds.includes(c)));
   const shown = visible.filter((m) => filter === 'all' || m.data.role === filter).sort((a, b) => a.data.role.localeCompare(b.data.role) || a.data.displayName.localeCompare(b.data.displayName));
   const centreName = (id: string) => s.centres.find((c) => c.id === id)?.data.name ?? id;
 
   return (
     <div className="mx-auto max-w-6xl">
-      <SectionTitle emoji="👥" title="People">
-        <Button onClick={() => setAdding((v) => !v)}>{adding ? 'Close' : '＋ Add staff'}</Button>
+      <SectionTitle emoji={family ? '🧒🏾' : '👥'} title={family ? 'My children' : 'People'}>
+        <div className="flex flex-wrap gap-2">
+          <Button tone={adding === 'learner' ? 'white' : 'sun'} onClick={() => setAdding(adding === 'learner' ? null : 'learner')}>
+            {adding === 'learner' ? 'Close' : family ? '＋ Add a child' : '＋ Add learner'}
+          </Button>
+          {family ? null : (
+            <Button tone="white" onClick={() => setAdding(adding === 'staff' ? null : 'staff')}>
+              {adding === 'staff' ? 'Close' : '＋ Add staff'}
+            </Button>
+          )}
+        </div>
       </SectionTitle>
       <p className="-mt-3 mb-5 text-muted">
-        Accounts are only created downwards: {isOrg ? 'you add centre admins and teachers' : 'you add teachers in your own centre'}. Teachers add learners from their class page, with guardian consent for under-13s.
+        {family ? (
+          <>
+            Add each child, then give them the family code <b className="text-ink">{s.org?.slug}</b>, their username and secret word. They sign in as 🎒 Student.{' '}
+          </>
+        ) : (
+          <>
+            Students sign in with the school code <b className="text-ink">{s.org?.slug}</b>, their username and secret word.{' '}
+            {isOrg ? 'You add centre admins, teachers and learners' : 'You add teachers and learners in your own centre'}; teachers add learners to their own classes too.{' '}
+          </>
+        )}
+        <b className="text-ink">
+          {learnerCount} of {seats}
+        </b>{' '}
+        learner places used.
       </p>
-      {adding ? (
+      {adding === 'staff' ? (
         <AddStaff
           onDone={(m) => {
-            setAdding(false);
+            setAdding(null);
             setToast(m);
           }}
         />
       ) : null}
+      {adding === 'learner' ? <AdminAddLearner /> : null}
       <div className="mb-4 flex flex-wrap gap-2">
         {(['all', 'orgAdmin', 'centreAdmin', 'teacher', 'student'] as const).map((r) => {
           const n = r === 'all' ? visible.length : visible.filter((m) => m.data.role === r).length;
@@ -66,6 +93,7 @@ function People() {
               <th className="px-4 py-3">{s.org?.centreWord ?? 'Centre'}</th>
               <th className="px-4 py-3">Sign-in</th>
               <th className="px-4 py-3">Added</th>
+              <th className="px-4 py-3" />
             </tr>
           </thead>
           <tbody>
@@ -80,12 +108,62 @@ function People() {
                 <td className="px-4 py-3">{m.data.role === 'orgAdmin' ? 'All' : m.data.centreIds.map(centreName).join(', ')}</td>
                 <td className="px-4 py-3 font-mono text-xs">{m.data.username ? `${s.org?.slug} / ${m.data.username}` : 'email'}</td>
                 <td className="px-4 py-3 text-muted">{timeAgo(m.data.createdAt)}</td>
+                <td className="px-4 py-3">{m.data.role === 'student' ? <ResetSecret uid={m.id} name={m.data.displayName} /> : null}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <Toast message={toast} onDone={() => setToast(null)} />
+    </div>
+  );
+}
+
+/** An admin adds a learner to a centre, and optionally straight into a class. */
+function AdminAddLearner() {
+  const s = useStaff();
+  const centres = s ? myCentres(s) : [];
+  const [centreId, setCentreId] = useState('');
+  const [classId, setClassId] = useState('');
+  if (!s) return null;
+  const family = s.org?.kind === 'family';
+  const centre = centreId || centres[0]?.id || '';
+  const classes = s.classes.filter((k) => k.data.centreId === centre);
+  const cls = classes.find((k) => k.id === classId);
+  return (
+    <div>
+      {family || (centres.length < 2 && !classes.length) ? null : (
+        <div className="mb-3 flex flex-wrap gap-3">
+          {centres.length > 1 ? (
+            <Field label={s.org?.centreWord ?? 'Centre'}>
+              <select className={inputCls} value={centre} onChange={(e) => (setCentreId(e.target.value), setClassId(''))}>
+                {centres.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.data.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ) : null}
+          <Field label="Put them in a class (optional)">
+            <select className={inputCls} value={classId} onChange={(e) => setClassId(e.target.value)}>
+              <option value="">No class yet</option>
+              {classes.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.data.emoji} {k.data.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+      )}
+      <AddLearner
+        key={centre + classId}
+        centreId={centre}
+        level={cls?.data.level ?? 'P4'}
+        classId={family ? undefined : classId || undefined}
+        title={family ? 'Add a child' : cls ? `Add a learner to ${cls.data.name}` : 'Add a learner'}
+      />
     </div>
   );
 }

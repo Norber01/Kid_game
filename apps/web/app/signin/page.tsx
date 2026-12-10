@@ -3,16 +3,25 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import type { OrgDoc } from '@funpath/core';
+import { isPaid } from '@funpath/shared';
 import { homeFor } from '@/components/shell';
 import { Button, Card, ErrorNote, Field, inputCls, Logo } from '@/components/ui';
-import { getBackend } from '@/lib/backend';
+import { getBackend, type Backend } from '@/lib/backend';
 import { useSession } from '@/lib/session';
 import { DEMO_PASSWORD } from '@/lib/demo-seed';
+
+type Door = 'learner' | 'teacher' | 'owner';
+const DOORS: { id: Door; emoji: string; label: string }[] = [
+  { id: 'learner', emoji: '🎒', label: 'Student' },
+  { id: 'teacher', emoji: '👩🏾‍🏫', label: 'Teacher' },
+  { id: 'owner', emoji: '🏫', label: 'School / Parent' },
+];
 
 export default function SignIn() {
   const { backend, user } = useSession();
   const router = useRouter();
-  const [tab, setTab] = useState<'learner' | 'staff'>('learner');
+  const [tab, setTab] = useState<Door>('learner');
   const [org, setOrg] = useState('');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -20,9 +29,24 @@ export default function SignIn() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const go = (b = backend) => {
+  /** Send each person to their home, unless their school or family has not paid. */
+  const go = async (b: Backend | null = backend) => {
     const u = b?.currentUser();
-    router.push(u?.claims ? homeFor(u.claims.role) : '/signup/');
+    if (!b || !u?.claims) return router.push('/signup/');
+    const { role, orgId } = u.claims;
+    if (role !== 'superAdmin') {
+      const org = await b.get<OrgDoc>(`orgs/${orgId}`);
+      if (org && !isPaid(org.billing, Date.now())) {
+        if (role === 'orgAdmin') return router.push('/admin/billing/');
+        await b.signOut();
+        throw new Error(
+          org.kind === 'family'
+            ? `${org.name} has not paid for FuNPath yet. Ask your parent or guardian to pay, then try again.`
+            : `${org.name} has not activated FuNPath yet. Ask your school to pay, then try again.`,
+        );
+      }
+    }
+    router.push(homeFor(role));
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -35,7 +59,7 @@ export default function SignIn() {
       await backend.ready();
       if (tab === 'learner') await backend.signInLearner(org, username, password);
       else await backend.signInStaff(email, password);
-      go(backend);
+      await go(backend);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -54,24 +78,27 @@ export default function SignIn() {
         <div className="mt-8 grid gap-8 md:grid-cols-[1fr_1.1fr]">
           <Card className="self-start">
             <h1 className="text-3xl font-extrabold">Welcome back! 👋🏾</h1>
-            <div className="mt-4 grid grid-cols-2 gap-2 rounded-2xl bg-paper p-1">
-              {(['learner', 'staff'] as const).map((t) => (
+            <p className="mt-1 text-muted">Who is signing in?</p>
+            <div className="mt-3 grid grid-cols-3 gap-2 rounded-2xl bg-paper p-1">
+              {DOORS.map((d) => (
                 <button
-                  key={t}
-                  onClick={() => setTab(t)}
-                  className={`rounded-xl py-2 font-bold ${tab === t ? 'border-2 border-ink bg-white shadow-[0_2px_0_0_#142050]' : 'text-muted'}`}
+                  key={d.id}
+                  type="button"
+                  onClick={() => setTab(d.id)}
+                  className={`rounded-xl px-1 py-2 text-sm font-bold leading-tight ${tab === d.id ? 'border-2 border-ink bg-white shadow-[0_2px_0_0_#142050]' : 'text-muted'}`}
                 >
-                  {t === 'learner' ? '🎒 I am a learner' : '👩🏾‍🏫 I am staff'}
+                  <span className="block text-2xl">{d.emoji}</span>
+                  {d.label}
                 </button>
               ))}
             </div>
             <form className="mt-5 space-y-4" onSubmit={submit}>
               {tab === 'learner' ? (
                 <>
-                  <Field label="School code" hint="Your teacher gives you this, e.g. sunrise-learning-hub-xxxx">
+                  <Field label="School or family code" hint="Your teacher or parent gives you this, e.g. sunrise-a1b2">
                     <input className={inputCls} value={org} onChange={(e) => setOrg(e.target.value)} required autoCapitalize="none" />
                   </Field>
-                  <Field label="Username">
+                  <Field label="Your username" hint="Usually your first name, e.g. kofi">
                     <input className={inputCls} value={username} onChange={(e) => setUsername(e.target.value)} required autoCapitalize="none" autoComplete="username" />
                   </Field>
                 </>
@@ -80,7 +107,7 @@ export default function SignIn() {
                   <input className={inputCls} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
                 </Field>
               )}
-              <Field label="Password">
+              <Field label={tab === 'learner' ? 'Secret word' : 'Password'} hint={tab === 'learner' ? 'Like mango42. Forgot it? Your teacher or parent can give you a new one.' : undefined}>
                 <input className={inputCls} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
               </Field>
               <ErrorNote error={error} />
@@ -88,16 +115,22 @@ export default function SignIn() {
                 Sign in
               </Button>
             </form>
-            <p className="mt-4 text-sm text-muted">
-              New organisation?{' '}
-              <Link className="font-bold text-sky underline" href="/signup/">
-                Set it up in two minutes
-              </Link>
-            </p>
+            {tab === 'owner' ? (
+              <p className="mt-4 text-sm text-muted">
+                New here?{' '}
+                <Link className="font-bold text-sky underline" href="/signup/">
+                  Open an account for your school or family
+                </Link>
+              </p>
+            ) : tab === 'teacher' ? (
+              <p className="mt-4 text-sm text-muted">Teachers are added by their school. Use the link your school sent you to set your password.</p>
+            ) : (
+              <p className="mt-4 text-sm text-muted">No code? Your school or parent adds you first, then gives you your code, username and secret word.</p>
+            )}
             {user ? (
               <p className="mt-2 text-sm text-muted">
                 Signed in as {user.displayName}.{' '}
-                <button className="font-bold underline" onClick={() => go()}>
+                <button className="font-bold underline" onClick={() => go().catch((e: Error) => setError(e.message))}>
                   Continue
                 </button>
               </p>
@@ -108,14 +141,15 @@ export default function SignIn() {
             <div>
               <div className="inline-block rounded-full border-2 border-ink bg-plum px-3 py-1 text-sm font-bold text-white">✨ Demo mode</div>
               <h2 className="mt-3 text-3xl font-extrabold">Try it as…</h2>
-              <p className="mt-1 text-muted">A whole demo school is ready: Sunrise Learning Hub, with two branches, teachers, 13 learners and a tomato market in week 4.</p>
+              <p className="mt-1 text-muted">A paid demo school (Sunrise Learning Hub) with teachers, 13 learners and a tomato market in week 4; a family; and a school that has not paid yet, so you can see the lock.</p>
               <div className="mt-5 grid gap-3">
                 {personas.map((p) => (
                   <button
                     key={p.uid}
                     onClick={async () => {
                       await backend.signInAs!(p.uid);
-                      go();
+                      setError(null);
+                      await go().catch((e: Error) => setError(e.message));
                     }}
                     className="btn-pop flex items-center gap-4 rounded-3xl border-2 border-ink bg-white p-4 text-left hover:bg-sun-soft"
                   >
@@ -130,7 +164,7 @@ export default function SignIn() {
                 ))}
               </div>
               <div className="mt-4 rounded-2xl border-2 border-dashed border-ink/20 p-3 text-xs text-muted">
-                Or sign in with a form: learner <b>kofi</b>, school code <b>{personas[0]?.orgSlug}</b>, staff <b>adjoa@sunrise.demo</b>; password <b>{DEMO_PASSWORD}</b>.{' '}
+                Or sign in with a form: student <b>kofi</b>, school code <b>{personas[0]?.orgSlug}</b>, secret word <b>{DEMO_PASSWORD}</b>; teacher <b>adjoa@sunrise.demo</b>, password <b>{DEMO_PASSWORD}</b>.{' '}
                 <button className="font-bold text-tomato underline" onClick={() => backend.reset?.().then(() => location.reload())}>
                   Reset demo data
                 </button>

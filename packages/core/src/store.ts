@@ -34,6 +34,8 @@ export interface AuthAdmin {
   setClaims(uid: string, claims: FunpathClaims): Promise<void>;
   /** A one-time link a new staff member uses to set their own password (null where not supported). */
   setupLink?(email: string): Promise<string | null>;
+  /** Give a learner a new secret word. */
+  setPassword(uid: string, password: string): Promise<void>;
   /** Revoke refresh tokens, e.g. when a role changes. */
   revokeSessions(uid: string): Promise<void>;
 }
@@ -47,6 +49,27 @@ export interface Ctx {
   auth: AuthAdmin;
   /** Source of randomness for codes and seeds (injected for tests). */
   random: () => number;
+  /** From the verified ID token. */
+  email?: string;
+  emailVerified?: boolean;
+  /** Emails allowed to claim the platform (super admin) role. */
+  platformAdmins?: string[];
+  /** The card / Mobile Money provider. Absent = payments not set up. */
+  payments?: PaymentGateway;
+}
+
+export interface PaymentGateway {
+  /** 'paystack' in production, 'test' in the demo and emulator. */
+  method: 'paystack' | 'test';
+  initialize(p: {
+    reference: string;
+    amountPesewas: number;
+    currency: string;
+    email: string;
+    callbackUrl: string;
+    metadata: Record<string, string>;
+  }): Promise<{ authorizationUrl: string }>;
+  verify(reference: string): Promise<{ status: 'success' | 'failed' | 'pending'; amountPesewas: number; currency: string }>;
 }
 
 export type ErrorCode =

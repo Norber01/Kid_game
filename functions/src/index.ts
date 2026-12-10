@@ -8,15 +8,19 @@ import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldPath, getFirestore, type Query } from 'firebase-admin/firestore';
 import { setGlobalOptions } from 'firebase-functions/v2';
-import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
+import { defineSecret } from 'firebase-functions/params';
+import { HttpsError, onCall, onRequest, type CallableRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { logger } from 'firebase-functions';
-import { randomInt } from 'node:crypto';
+import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import {
+  applyVerifiedPayment,
   buildRollup,
   CoreError,
   handlers,
+  testGateway,
   type AuthAdmin,
+  type PaymentGateway,
   type Ctx,
   type Doc,
   type HandlerName,
@@ -30,6 +34,63 @@ const db = getFirestore();
 const auth = getAuth();
 
 setGlobalOptions({ region: 'europe-west1', maxInstances: 10, memory: '256MiB' });
+
+const emulator = process.env.FUNCTIONS_EMULATOR === 'true';
+/** Paystack secret key (sk_live_... or sk_test_...). Set by the deploy workflow; "not-configured" until you add it. */
+const paystackKey = defineSecret('PAYSTACK_SECRET_KEY');
+const platformAdmins = () => (process.env.PLATFORM_ADMIN_EMAILS ?? '').split(',');
+
+/** Paystack: cards and Mobile Money (MTN, Telecel, AirtelTigo) in Ghana. */
+function paystack(key: string): PaymentGateway {
+  const api = async (path: string, init?: RequestInit) => {
+    const res = await fetch(`https://api.paystack.co${path}`, {
+      ...init,
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    });
+    const body = (await res.json().catch(() => ({}))) as { status?: boolean; message?: string; data?: Record<string, unknown> };
+    if (!res.ok || !body.status || !body.data) {
+      logger.warn('paystack error', { path, status: res.status, message: body.message });
+      throw new CoreError('failed-precondition', 'The payment service did not answer. Please try again in a minute.');
+    }
+    return body.data;
+  };
+  return {
+    method: 'paystack',
+    async initialize(p) {
+      const data = await api('/transaction/initialize', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: p.email,
+          amount: p.amountPesewas,
+          currency: p.currency,
+          reference: p.reference,
+          callback_url: p.callbackUrl,
+          metadata: p.metadata,
+          channels: ['mobile_money', 'card', 'bank_transfer'],
+        }),
+      });
+      return { authorizationUrl: String(data.authorization_url) };
+    },
+    async verify(reference) {
+      const data = await api(`/transaction/verify/${encodeURIComponent(reference)}`);
+      const s = String(data.status);
+      return {
+        status: s === 'success' ? 'success' : s === 'failed' || s === 'reversed' ? 'failed' : 'pending',
+        amountPesewas: Number(data.amount),
+        currency: String(data.currency),
+      };
+    },
+  };
+}
+
+/** The payment provider: a pretend one in the emulator, Paystack once its key is set, otherwise none. */
+function gateway(): PaymentGateway | undefined {
+  if (emulator) return testGateway();
+  const key = paystackKey.value();
+  return key && key.startsWith('sk_') ? paystack(key) : undefined;
+}
+
+const PAYMENT_HANDLERS = new Set<HandlerName>(['startCheckout', 'confirmPayment']);
 
 const firestoreStore: Store = {
   async get<T>(path: string) {
@@ -73,6 +134,9 @@ const authAdmin: AuthAdmin = {
   async setClaims(uid, claims) {
     await auth.setCustomUserClaims(uid, claims);
   },
+  async setPassword(uid, password) {
+    await auth.updateUser(uid, { password });
+  },
   async revokeSessions(uid) {
     await auth.revokeRefreshTokens(uid);
   },
@@ -80,7 +144,7 @@ const authAdmin: AuthAdmin = {
 
 const secureRandom = () => randomInt(0, 2 ** 32) / 2 ** 32;
 
-function contextFrom(req: CallableRequest): Ctx {
+function contextFrom(req: CallableRequest, payments?: PaymentGateway): Ctx {
   const token = req.auth?.token;
   const claims: FunpathClaims | null =
     token && typeof token.orgId === 'string' && typeof token.role === 'string'
@@ -94,13 +158,18 @@ function contextFrom(req: CallableRequest): Ctx {
     store: firestoreStore,
     auth: authAdmin,
     random: secureRandom,
+    email: (token?.email as string | undefined) ?? undefined,
+    emailVerified: token?.email_verified === true,
+    platformAdmins: platformAdmins(),
+    payments,
   };
 }
 
 function callable<N extends HandlerName>(name: N) {
-  return onCall({ enforceAppCheck: process.env.FUNCTIONS_EMULATOR !== 'true' }, async (req) => {
+  const pays = PAYMENT_HANDLERS.has(name);
+  return onCall({ enforceAppCheck: !emulator, ...(pays ? { secrets: [paystackKey] } : {}) }, async (req) => {
     try {
-      return await handlers[name](contextFrom(req), req.data);
+      return await handlers[name](contextFrom(req, pays ? gateway() : undefined), req.data);
     } catch (e) {
       if (e instanceof CoreError) throw new HttpsError(e.code, e.message);
       logger.error(`${name} failed`, e);
@@ -110,6 +179,11 @@ function callable<N extends HandlerName>(name: N) {
 }
 
 export const signupOrg = callable('signupOrg');
+export const startCheckout = callable('startCheckout');
+export const confirmPayment = callable('confirmPayment');
+export const grantAccess = callable('grantAccess');
+export const claimPlatformAdmin = callable('claimPlatformAdmin');
+export const resetLearnerPassword = callable('resetLearnerPassword');
 export const createMember = callable('createMember');
 export const createClass = callable('createClass');
 export const joinClass = callable('joinClass');
@@ -143,4 +217,29 @@ export const nightlyRollups = onSchedule({ schedule: '10 2 * * *', timeZone: 'Af
     const ctx: Ctx = { uid: null, claims: null, now: Date.now(), store: firestoreStore, auth: authAdmin, random: secureRandom };
     await buildRollup(ctx, org.id).catch((e) => logger.error(`rollup ${org.id} failed`, e));
   }
+});
+
+/**
+ * Paystack tells us about payments here too, so a school is opened even if the
+ * payer closes the tab before coming back. Set this URL in the Paystack
+ * dashboard: https://europe-west1-<project>.cloudfunctions.net/paystackWebhook
+ */
+export const paystackWebhook = onRequest({ secrets: [paystackKey] }, async (req, res) => {
+  const key = paystackKey.value();
+  const sig = String(req.get('x-paystack-signature') ?? '');
+  const expected = createHmac('sha512', key).update(req.rawBody).digest('hex');
+  const ok = req.method === 'POST' && key.startsWith('sk_') && sig.length === expected.length && timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
+  if (!ok) {
+    res.status(401).send('bad signature');
+    return;
+  }
+  const event = req.body as { event?: string; data?: { reference?: unknown; metadata?: { orgId?: unknown } } };
+  const orgId = event.data?.metadata?.orgId;
+  const reference = event.data?.reference;
+  if (event.event === 'charge.success' && typeof orgId === 'string' && typeof reference === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(orgId + reference)) {
+    const ctx: Ctx = { uid: null, claims: null, now: Date.now(), store: firestoreStore, auth: authAdmin, random: secureRandom, payments: gateway() };
+    // Verify with Paystack ourselves rather than trusting the event body.
+    await applyVerifiedPayment(ctx, orgId, reference).catch((e) => logger.error('webhook payment failed', { orgId, reference, e }));
+  }
+  res.status(200).send('ok');
 });

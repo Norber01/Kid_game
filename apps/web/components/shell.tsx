@@ -1,7 +1,7 @@
 'use client';
 
 import type { MemberDoc, OrgDoc, ProgressDoc } from '@funpath/core';
-import { levelFor, ROLE_LABELS, type Role } from '@funpath/shared';
+import { isPaid, levelFor, ROLE_LABELS, type Role } from '@funpath/shared';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
@@ -42,14 +42,50 @@ export const ADMIN_NAV: NavItem[] = [
   { href: '/teach/learners/', label: 'Learners', emoji: '🧑🏾‍🎓' },
   { href: '/teach/quizzes/', label: 'Quiz bank', emoji: '🎯' },
   { href: '/learn/gallery/', label: 'Gallery', emoji: '🖼️' },
-  { href: '/admin/billing/', label: 'Plan & billing', emoji: '💳', soon: true },
+  { href: '/admin/billing/', label: 'Plan & billing', emoji: '💳' },
 ];
+
+/** A parent's menu: their children, their progress and the family plan. */
+export function familyNav(org: OrgDoc): NavItem[] {
+  return [
+    { href: '/admin/', label: 'Overview', emoji: '📊' },
+    { href: '/admin/people/', label: 'My children', emoji: '🧒🏾' },
+    { href: `/teach/class/?id=${org.homeClassId ?? ''}`, label: 'Their progress', emoji: '📈' },
+    { href: '/teach/quizzes/', label: 'Quiz bank', emoji: '🎯' },
+    { href: '/learn/gallery/', label: 'Gallery', emoji: '🖼️' },
+    { href: '/admin/billing/', label: 'Plan & billing', emoji: '💳' },
+  ];
+}
+
+const BILLING = '/admin/billing/';
 
 export function homeFor(role: Role | undefined): string {
   if (role === 'student') return '/learn/';
   if (role === 'teacher') return '/teach/';
   if (role === 'centreAdmin' || role === 'orgAdmin') return '/admin/';
+  if (role === 'superAdmin') return '/platform/';
   return '/signin/';
+}
+
+/** Shown to teachers and learners while their school (or family) has not paid. */
+function Locked({ org, onSignOut }: { org: OrgDoc; onSignOut: () => void }) {
+  const family = org.kind === 'family';
+  return (
+    <div className="dots grid min-h-screen place-items-center px-4">
+      <div className="max-w-md rounded-3xl border-2 border-ink bg-white p-8 text-center shadow-[0_6px_0_0_#142050]">
+        <div className="text-6xl">🔒</div>
+        <h1 className="mt-3 text-2xl font-extrabold">{org.name} is not open yet</h1>
+        <p className="mt-2 text-muted">
+          {family
+            ? 'Your family plan is not active. Ask your parent or guardian to pay for FuNPath, then sign in again.'
+            : 'Your school has not activated FuNPath yet (or its plan has run out). Ask your school office, then sign in again.'}
+        </p>
+        <button className="btn-pop mt-5 rounded-2xl border-2 border-ink bg-sun px-5 py-2 font-bold" onClick={onSignOut}>
+          Sign out
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export function Shell({ allow, nav, children }: { allow: Role[]; nav: NavItem[]; children: ReactNode }) {
@@ -62,14 +98,23 @@ export function Shell({ allow, nav, children }: { allow: Role[]; nav: NavItem[];
   const isLearner = user?.claims?.role === 'student';
   const progress = useDoc<ProgressDoc>(isLearner && orgId && user ? `orgs/${orgId}/progress/${user.uid}` : null);
 
+  // undefined = still loading; null = unreadable.
+  const paid = org ? isPaid(org.billing, Date.now()) : org === null ? true : undefined;
+  const isAdmin = user?.claims?.role === 'orgAdmin';
+
   useEffect(() => {
     if (loading) return;
     if (!user) router.replace('/signin/');
     else if (!user.claims) router.replace('/signup/');
     else if (!allow.includes(user.claims.role)) router.replace(homeFor(user.claims.role));
-  }, [loading, user, allow, router]);
+    // An unpaid admin can only reach the billing page.
+    else if (paid === false && isAdmin && path !== BILLING) router.replace(BILLING);
+  }, [loading, user, allow, router, paid, isAdmin, path]);
 
-  if (loading || !user?.claims || !allow.includes(user.claims.role)) {
+  const signOut = () => backend?.signOut().then(() => router.replace('/signin/'));
+  if (org && paid === false && !isAdmin) return <Locked org={org} onSignOut={signOut} />;
+
+  if (loading || !user?.claims || !allow.includes(user.claims.role) || paid === undefined || (paid === false && path !== BILLING)) {
     return (
       <div className="grid min-h-screen place-items-center">
         <Logo variant="icon" height={64} className="animate-float" />
@@ -78,6 +123,7 @@ export function Shell({ allow, nav, children }: { allow: Role[]; nav: NavItem[];
   }
 
   const lvl = progress ? levelFor(progress.xp) : null;
+  const items = paid === false ? nav.filter((n) => n.href === BILLING) : org?.kind === 'family' && isAdmin ? familyNav(org) : nav;
 
   return (
     <div className="min-h-screen md:grid md:grid-cols-[250px_1fr]">
@@ -87,7 +133,7 @@ export function Shell({ allow, nav, children }: { allow: Role[]; nav: NavItem[];
         </Link>
         <div className="kente mt-3 h-1.5 rounded-full" />
         <nav className="mt-4 flex flex-1 flex-col gap-1 overflow-y-auto">
-          {nav.map((n) => {
+          {items.map((n) => {
             const active = n.href === path || (n.href !== '/learn/' && n.href !== '/teach/' && n.href !== '/admin/' && path.startsWith(n.href));
             return (
               <Link
@@ -119,7 +165,7 @@ export function Shell({ allow, nav, children }: { allow: Role[]; nav: NavItem[];
               Level {lvl.level} · {progress!.xp} XP
             </div>
           ) : null}
-          <button className="mt-2 text-xs font-bold text-muted underline" onClick={() => backend?.signOut().then(() => router.replace('/signin/'))}>
+          <button className="mt-2 text-xs font-bold text-muted underline" onClick={signOut}>
             Sign out
           </button>
         </div>
@@ -144,7 +190,7 @@ export function Shell({ allow, nav, children }: { allow: Role[]; nav: NavItem[];
       </header>
       <main className="px-4 pt-4 pb-28 md:px-10 md:pt-8 md:pb-12">{children}</main>
       <nav className="fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t-2 border-ink/10 bg-white md:hidden">
-        {nav.map((n) => {
+        {items.map((n) => {
           const active = n.href === path;
           return (
             <Link key={n.href} href={n.href} className={`flex min-w-[68px] flex-1 flex-col items-center py-2 text-[10px] font-bold ${active ? 'text-tomato' : 'text-muted'}`}>
