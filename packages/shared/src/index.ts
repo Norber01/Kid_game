@@ -8,3 +8,5 @@ export * from './plans';
 export * from './games-more';
 export * from './game-score';
 export * from './lesson-flow';
+export * from './games-brain';
+export * from './lesson-quizzes';

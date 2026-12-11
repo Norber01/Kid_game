@@ -1,6 +1,6 @@
 'use client';
 
-import type { Quiz, QuizResult } from '@funpath/shared';
+import { catalogQuiz, type Quiz, type QuizResult } from '@funpath/shared';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { LearnerShell } from '@/components/shell';
@@ -23,7 +23,10 @@ function Player() {
   const classId = useParam('class');
   const me = useLearner();
   const { backend } = useSession();
-  const quiz = useDoc<Quiz>(me && id ? `orgs/${me.orgId}/quizzes/${id}` : null);
+  const orgQuiz = useDoc<Quiz>(me && id ? `orgs/${me.orgId}/quizzes/${id}` : null);
+  // Starter quizzes added after the school signed up come from the catalog.
+  // Only once we know who is signed in and the school has no copy of it.
+  const quiz = !me ? undefined : orgQuiz === null && id ? (catalogQuiz(id)?.quiz ?? null) : orgQuiz;
   const [attempt, setAttempt] = useState<{ attemptId: string; startedAt: number; timeLimit: number } | null>(null);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [index, setIndex] = useState(0);

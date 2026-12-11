@@ -9,7 +9,6 @@ import { SHS_LESSONS } from './catalog/lessons-shs';
 import { QUIZ_BANK } from './catalog/quizzes';
 
 export const CATALOG_LESSONS = [...EARLY_LESSONS, ...LESSONS, ...MIDDLE_LESSONS, ...SHS_LESSONS];
-export const CATALOG_QUIZZES = QUIZ_BANK;
 /** The flagship 10-question timed exam used by the M4 checks. */
 export const CATALOG_QUIZ = QUIZ_BANK.find((q) => q.quiz.id === 'jhs1-maths-mix')!.quiz;
 export const CATALOG_QUIZ_KEYS = QUIZ_BANK.find((q) => q.quiz.id === 'jhs1-maths-mix')!.keys;
