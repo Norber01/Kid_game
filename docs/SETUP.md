@@ -55,12 +55,16 @@ Result: Claude opens a pull request and turns on auto-merge. GitHub merges it **
    Under **Settings → Authorized domains → Add domain**, add `funpath-dev.pages.dev`.
 4. **Build → Firestore Database → Create database** → location **eur3 (Europe)** → **Start in production mode**. *You can't change the location later.*
 5. **⚙️ Project settings → General → Your apps → `</>` (Web)** → nickname `FuNPath web` → Register app. Copy **apiKey** and **appId** from the code shown.
-6. **Anti-bot key**: **google.com/recaptcha/admin/create**:
-   - Type **Score based (v3)**
-   - Domains: `funpath-dev.pages.dev` and `localhost`
-   - Submit, then copy the **Site key** and the **Secret key**.
-
-   Then Firebase **Build → App Check → Apps → your web app → reCAPTCHA** (v3), paste the **Secret key**, and save.
+6. **Anti-bot key (reCAPTCHA Enterprise; free for our size)**:
+   - **console.cloud.google.com** (project `funpath-dev`) → search bar: **reCAPTCHA** → open it (it may be called **Fraud Defense**) → **Enable** the API if asked.
+   - **+ Create key** (or **Create key**):
+     - Display name: `FuNPath dev`
+     - Application type: **Web**
+     - Domains: `funpath-dev.pages.dev` and `localhost`
+     - **Use checkbox challenge: off** (score-based, invisible)
+     - **Create key**, then copy the **key ID** (looks like `6Lc...`). This is your **site key**. There is no secret key to copy.
+   - Firebase **Build → App Check → Apps → your web app → reCAPTCHA Enterprise** → paste that key ID → **Save**.
+   - Don't press **Enforce** yet (that is step 10, after the first deploy).
 7. **Deploy key**: **console.cloud.google.com** (pick project `funpath-dev` at the top) → **IAM & Admin → Service Accounts → + Create service account**:
    - Name: `github-deployer` → **Create and continue**
    - Add these roles (use **+ Add another role** for each):
@@ -82,7 +86,7 @@ Result: Claude opens a pull request and turns on auto-merge. GitHub merges it **
      | `FIREBASE_PROJECT_ID` | `funpath-dev` |
      | `FIREBASE_API_KEY` | apiKey from step 5 |
      | `FIREBASE_APP_ID` | appId from step 5 |
-     | `RECAPTCHA_SITE_KEY` | Site key from step 6 |
+     | `RECAPTCHA_SITE_KEY` | The reCAPTCHA Enterprise key ID from step 6 |
      | `PLATFORM_ADMIN_EMAILS` | your own email (comma-separate several), for the FuNPath staff page |
 9. **Actions → Deploy → Run workflow → dev**. The first run takes about 10 minutes (Google turns on its services). The summary at the bottom of the run shows ✅ for each part, and your live site is at **https://funpath-dev.pages.dev**.
 10. Firebase **App Check → APIs → Cloud Functions → Enforce**.

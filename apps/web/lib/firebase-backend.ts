@@ -4,7 +4,7 @@
  * write that matters. Only the public web config ships to the browser.
  */
 import { initializeApp } from 'firebase/app';
-import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import {
   connectAuthEmulator,
   createUserWithEmailAndPassword,
@@ -42,7 +42,8 @@ export async function createFirebaseBackend(): Promise<Backend> {
   });
   const emulators = process.env.NEXT_PUBLIC_USE_EMULATORS === 'true';
   if (!emulators && process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY) {
-    initializeAppCheck(app, { provider: new ReCaptchaV3Provider(process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
+    // reCAPTCHA Enterprise (Google retired new "Classic" v3 keys for App Check). Invisible: nobody solves a puzzle.
+    initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
   }
   const auth = getAuth(app);
   // Offline persistence for reads: lessons and dashboards work on weak connections.
