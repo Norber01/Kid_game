@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { TeacherShell } from '@/components/shell';
 import { Button, Card, Empty, ErrorNote, Field, inputCls, Pill, SectionTitle, Toast } from '@/components/ui';
 import { useData, useSession } from '@/lib/session';
-import { attempt, myCentres, useStaff } from '@/lib/staff';
+import { attempt, isViewOnly, myCentres, useStaff } from '@/lib/staff';
 
 export default function TeachHome() {
   return (
@@ -58,14 +58,14 @@ function Classes() {
       </div>
 
       <SectionTitle emoji="🏫" title="My classes">
-        <Button onClick={() => setCreating((v) => !v)}>{creating ? 'Close' : '＋ New class'}</Button>
+        {isViewOnly(s) ? null : <Button onClick={() => setCreating((v) => !v)}>{creating ? 'Close' : '＋ New class'}</Button>}
       </SectionTitle>
 
       {creating ? <NewClass onDone={(m) => { setCreating(false); setToast(m); }} /> : null}
 
       {s.classes.length === 0 ? (
         <Empty emoji="🌱" title="No classes yet">
-          {s.role === 'teacher' ? 'Create your first class, then share its join code with learners.' : 'Create a class for your teachers, or ask them to create one.'}
+          {s.role === 'teacher' ? 'Create your first class, then share its join code with learners.' : isViewOnly(s) ? 'Teachers create classes. They show up here for you to view.' : 'Create a class for your teachers, or ask them to create one.'}
         </Empty>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

@@ -165,3 +165,29 @@ describe('sign-in codes and usernames', () => {
     expect(normalizeUsername(' Mrs. Owusu ')).toBe('mrsowusu');
   });
 });
+
+describe('lessons in stages', () => {
+  it('splits every lesson into screens and builds a game from it', async () => {
+    const { CATALOG_LESSONS, lessonSteps, lessonGameQuestions, lessonPath, lessonGameStars } = await import('../src');
+    for (const l of CATALOG_LESSONS) {
+      const steps = lessonSteps(l);
+      expect(steps.length).toBeGreaterThan(1);
+      // Every activity is on its own screen; nothing is lost.
+      expect(steps.filter((s) => s.kind === 'activity').length).toBe(l.blocks.filter((b) => !['heading', 'text', 'image', 'video', 'tip'].includes(b.type)).length);
+      const qs = lessonGameQuestions(l);
+      expect(qs.length, l.id).toBeGreaterThanOrEqual(3);
+      for (const q of qs) {
+        expect(q.options).toContain(q.answer);
+        expect(new Set(q.options).size).toBe(q.options.length);
+      }
+      expect(lessonGameQuestions(l)).toEqual(qs);
+    }
+    const p4 = lessonPath('P4');
+    expect(p4.main.every((l) => l.level === 'P4')).toBe(true);
+    expect(p4.main.length + p4.extra.length).toBeGreaterThanOrEqual(6);
+    expect(lessonPath('SHS1').extra.length).toBeGreaterThan(0);
+    expect(lessonGameStars(9, 10)).toBe(3);
+    expect(lessonGameStars(6, 10)).toBe(2);
+    expect(lessonGameStars(1, 10)).toBe(1);
+  });
+});

@@ -201,7 +201,7 @@ export async function seedDemoWorld(store: MemoryStore, auth: MemoryAuth) {
     { uid: kofi, displayName: 'Kofi', role: 'Student · JHS1 Bluebirds', emoji: '🧒🏾', blurb: 'Lessons, quizzes, games and his tomato business.', code: org.studentCode },
     { uid: adjoa, displayName: 'Ms Adjoa Boateng', role: 'Teacher · Accra Central', emoji: '👩🏾‍🏫', blurb: 'Runs the class, Business World and project reviews.', code: org.staffCode ?? undefined },
     { uid: centreAdmin, displayName: 'Mrs Abena Owusu', role: 'Branch admin · Accra Central', emoji: '👩🏾‍💼', blurb: 'Adds teachers and learners at her branch.', code: org.staffCode ?? undefined },
-    { uid: owner, displayName: 'Mr Kwame Mensah', role: 'Org admin · Sunrise Learning Hub', emoji: '👨🏾‍💼', blurb: 'Compares branches and manages the whole organisation.' },
+    { uid: owner, displayName: 'Mr Kwame Mensah', role: 'Org admin · Sunrise Learning Hub', emoji: '👨🏾‍💼', blurb: 'Adds teachers and views every class (view only).' },
   ];
   personas.push(
     { uid: mum, displayName: 'Mrs Efua Asante', role: 'Parent · Asante Family', emoji: '👩🏾‍👧🏾', blurb: 'Paid the family plan and added her two children.' },

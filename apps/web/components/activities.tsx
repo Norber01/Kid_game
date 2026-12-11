@@ -115,6 +115,7 @@ export function MatchActivity({ block, onDone }: { block: Block<'match'>; onDone
 export function OrderActivity({ block, onDone }: { block: Block<'order'>; onDone: () => void }) {
   const [items, setItems] = useState(() => shuffled(block.items, block.id));
   const [checked, setChecked] = useState<boolean | null>(null);
+  const [misses, setMisses] = useState(0);
   const move = (i: number, d: -1 | 1) => {
     const j = i + d;
     if (j < 0 || j >= items.length) return;
@@ -127,6 +128,12 @@ export function OrderActivity({ block, onDone }: { block: Block<'order'>; onDone
     const ok = items.every((x, i) => x === block.items[i]);
     setChecked(ok);
     if (ok) onDone();
+    else setMisses((m) => m + 1);
+  };
+  const reveal = () => {
+    setItems([...block.items]);
+    setChecked(true);
+    onDone();
   };
   return (
     <Frame kind="Put in order" emoji="🔢" prompt={block.prompt} done={checked === true}>
@@ -153,6 +160,11 @@ export function OrderActivity({ block, onDone }: { block: Block<'order'>; onDone
         </Button>
       ) : null}
       {checked === false ? <p className="mt-2 text-sm font-bold text-tomato">Some are in the wrong place (red). Try again!</p> : null}
+      {misses >= 2 && !checked ? (
+        <button type="button" className="mt-2 block text-sm font-bold text-sky underline" onClick={reveal}>
+          🙋🏾 Show me the right order
+        </button>
+      ) : null}
     </Frame>
   );
 }
@@ -219,12 +231,22 @@ export function FillActivity({ block, onDone }: { block: Block<'fill'>; onDone: 
   const [v, setV] = useState('');
   const [state, setState] = useState<'idle' | 'right' | 'wrong'>('idle');
   const [showHint, setShowHint] = useState(false);
+  const [misses, setMisses] = useState(0);
   const norm = (s: string) => s.trim().toLowerCase();
   const check = () => {
     const ok = [block.answer, ...(block.accept ?? [])].map(norm).includes(norm(v));
     setState(ok ? 'right' : 'wrong');
     if (ok) onDone();
-    else setShowHint(true);
+    else {
+      setShowHint(true);
+      setMisses((m) => m + 1);
+    }
+  };
+  // Nobody stays stuck: after two tries, the answer can be shown.
+  const reveal = () => {
+    setV(block.answer);
+    setState('right');
+    onDone();
   };
   const [before, after] = block.prompt.split('___');
   return (
@@ -255,6 +277,11 @@ export function FillActivity({ block, onDone }: { block: Block<'fill'>; onDone: 
         ) : null}
       </form>
       {showHint && state !== 'right' ? <p className="mt-2 text-sm">💡 Hint: {block.hint}</p> : null}
+      {misses >= 2 && state !== 'right' ? (
+        <button type="button" className="mt-2 text-sm font-bold text-sky underline" onClick={reveal}>
+          🙋🏾 Show me the answer
+        </button>
+      ) : null}
     </Frame>
   );
 }

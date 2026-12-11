@@ -7,3 +7,4 @@ export * from './content';
 export * from './plans';
 export * from './games-more';
 export * from './game-score';
+export * from './lesson-flow';

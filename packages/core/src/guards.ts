@@ -1,7 +1,7 @@
 import type { FunpathClaims, Role } from '@funpath/shared';
 import { paths } from '@funpath/shared';
 import { CoreError, type Ctx } from './store';
-import type { AuditDoc, ClassDoc } from './types';
+import type { AuditDoc, ClassDoc, OrgDoc } from './types';
 
 export function requireAuth(ctx: Ctx): string {
   if (!ctx.uid) throw new CoreError('unauthenticated', 'Please sign in.');
@@ -43,7 +43,19 @@ export async function requireClassStaff(ctx: Ctx, orgId: string, classId: string
   const claims = requireMember(ctx, orgId, STAFF);
   const cls = await loadClass(ctx, orgId, classId);
   if (!canManageClass(claims, cls)) throw new CoreError('permission-denied', 'This is not one of your classes.');
+  if (claims.role === 'orgAdmin') await requireNotSchoolBoss(ctx, orgId);
   return { claims, cls };
+}
+
+/**
+ * A school's boss watches classes through the teachers' pages but does not
+ * change them: teachers run classes and students. A family's parent runs
+ * their own home class.
+ */
+export async function requireNotSchoolBoss(ctx: Ctx, orgId: string): Promise<void> {
+  const org = await ctx.store.get<OrgDoc>(paths.org(orgId));
+  if (org?.kind === 'school')
+    throw new CoreError('permission-denied', 'School admins can view classes. Teachers add students and run the classes.');
 }
 
 export function newId(ctx: Ctx, prefix = ''): string {

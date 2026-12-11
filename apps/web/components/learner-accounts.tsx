@@ -1,5 +1,6 @@
 'use client';
 
+import { GHANA_LEVELS } from '@funpath/shared';
 import { useState } from 'react';
 import { Button, Card, ErrorNote, Field, inputCls } from '@/components/ui';
 import { useSession } from '@/lib/session';
@@ -134,6 +135,7 @@ export function AddLearner({ centreId, level, classId, title }: { centreId: stri
   const { backend } = useSession();
   const s = useStaff();
   const [f, setF] = useState({ displayName: '', birthYear: '', phone: '' });
+  const [childLevel, setChildLevel] = useState(level);
   const [more, setMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -151,7 +153,7 @@ export function AddLearner({ centreId, level, classId, title }: { centreId: stri
         centreIds: [centreId],
         displayName: f.displayName,
         phone: f.phone || undefined,
-        learner: { level, birthYear: f.birthYear ? Number(f.birthYear) : undefined, guardianContact: f.phone || undefined },
+        learner: { level: family ? childLevel : level, birthYear: f.birthYear ? Number(f.birthYear) : undefined, guardianContact: f.phone || undefined },
       });
       if (classId) await backend.call('enrolLearner', { orgId: s.orgId, classId, uid: m.uid });
       return m;
@@ -179,6 +181,17 @@ export function AddLearner({ centreId, level, classId, title }: { centreId: stri
             <input className={inputCls} value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} placeholder="Kojo Asante" />
           </Field>
         </div>
+        {family ? (
+          <Field label="Class" hint="Lessons match this class">
+            <select className={inputCls} value={childLevel} onChange={(e) => setChildLevel(e.target.value)} data-testid="child-level">
+              {GHANA_LEVELS.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : null}
         {more ? (
           <>
             <Field label="Birth year" hint="Optional">

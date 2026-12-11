@@ -63,3 +63,8 @@ export async function attempt<T>(fn: () => Promise<T>, onError: (m: string) => v
     return undefined;
   }
 }
+
+/** A school's boss sees classes through the teachers' pages but does not change them. */
+export function isViewOnly(s: Pick<StaffData, 'role' | 'org'> | undefined): boolean {
+  return !!s && s.role === 'orgAdmin' && s.org?.kind === 'school';
+}

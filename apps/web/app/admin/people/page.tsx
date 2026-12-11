@@ -7,7 +7,7 @@ import { AddLearner, CodesPanel, LoginCard } from '@/components/learner-accounts
 import { AdminShell } from '@/components/shell';
 import { Button, Card, ErrorNote, Field, inputCls, Pill, SectionTitle, timeAgo } from '@/components/ui';
 import { useList, useSession } from '@/lib/session';
-import { attempt, myCentres, useStaff } from '@/lib/staff';
+import { attempt, isViewOnly, myCentres, useStaff } from '@/lib/staff';
 
 export default function PeoplePage() {
   return (
@@ -27,6 +27,7 @@ function People() {
   if (!s) return null;
   const isOrg = s.role === 'orgAdmin';
   const family = s.org?.kind === 'family';
+  const schoolBoss = isViewOnly(s);
   const seats = s.org?.billing.seats ?? 0;
   const learnerCount = (members ?? []).filter((m) => m.data.role === 'student' && m.data.status === 'active').length;
   const visible = (members ?? []).filter((m) => isOrg || m.data.centreIds.some((c) => s.centreIds.includes(c)));
@@ -37,9 +38,11 @@ function People() {
     <div className="mx-auto max-w-6xl">
       <SectionTitle emoji={family ? '🧒🏾' : '👥'} title={family ? 'My children' : 'People'}>
         <div className="flex flex-wrap gap-2">
-          <Button tone={adding === 'learner' ? 'white' : 'sun'} onClick={() => setAdding(adding === 'learner' ? null : 'learner')}>
-            {adding === 'learner' ? 'Close' : family ? '＋ Add a child' : '＋ Add learner'}
-          </Button>
+          {schoolBoss ? null : (
+            <Button tone={adding === 'learner' ? 'white' : 'sun'} onClick={() => setAdding(adding === 'learner' ? null : 'learner')}>
+              {adding === 'learner' ? 'Close' : family ? '＋ Add a child' : '＋ Add learner'}
+            </Button>
+          )}
           {family ? null : (
             <Button tone="white" onClick={() => setAdding(adding === 'staff' ? null : 'staff')}>
               {adding === 'staff' ? 'Close' : '＋ Add teacher'}
@@ -48,7 +51,7 @@ function People() {
         </div>
       </SectionTitle>
       <p className="-mt-3 mb-5 text-muted">
-        {family ? 'Add each child with just their name. ' : isOrg ? 'Add teachers and learners with just their name. ' : 'Add teachers and learners in your own centre with just their name. '}
+        {family ? 'Add each child with just their name. ' : schoolBoss ? 'Add teachers with just their name. Teachers add their students. ' : isOrg ? 'Add teachers and learners with just their name. ' : 'Add teachers and learners in your own centre with just their name. '}
         <b className="text-ink">
           {learnerCount} of {seats}
         </b>{' '}
