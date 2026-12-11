@@ -8,7 +8,7 @@
 import { CATALOG_LESSONS, lessonPath, lessonSteps, type LessonStep, type ReadBlock } from '@funpath/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CheckActivity, FillActivity, Flashcards, MatchActivity, OrderActivity, SortActivity } from '@/components/activities';
 import { LessonGame } from '@/components/lesson-game';
 import { LearnerShell } from '@/components/shell';
@@ -19,9 +19,32 @@ import { useParam, useSession } from '@/lib/session';
 export default function LessonPage() {
   return (
     <LearnerShell>
-      <Lesson />
+      <LessonRoute />
     </LearnerShell>
   );
+}
+
+/**
+ * "Next lesson" stays on this page with a new ?id, which does not remount it.
+ * Keying the lesson by its id starts the next one fresh (intro, steps, game).
+ */
+function LessonRoute() {
+  const param = useParam('id');
+  const router = useRouter();
+  const [picked, setPicked] = useState<string | null>(null);
+  const id = picked ?? param;
+  // The phone's back button: forget the pick and follow the address again.
+  useEffect(() => {
+    const back = () => setPicked(new URLSearchParams(window.location.search).get('id'));
+    window.addEventListener('popstate', back);
+    return () => window.removeEventListener('popstate', back);
+  }, []);
+  const go = (next: string) => {
+    router.push(`/learn/lesson/?id=${next}`);
+    setPicked(next);
+    window.scrollTo(0, 0);
+  };
+  return <Lesson key={id ?? ''} id={id} onNext={go} />;
 }
 
 type Stage = { kind: 'intro' } | { kind: 'step'; n: number } | { kind: 'game' } | { kind: 'done' };
@@ -72,12 +95,10 @@ function ReadScreen({ blocks }: { blocks: ReadBlock[] }) {
   );
 }
 
-function Lesson() {
-  const id = useParam('id');
+function Lesson({ id, onNext }: { id: string | null; onNext: (id: string) => void }) {
   const classId = useParam('class');
   const me = useLearner();
   const { backend } = useSession();
-  const router = useRouter();
   const lesson = CATALOG_LESSONS.find((l) => l.id === id);
   const steps = useMemo<LessonStep[]>(() => (lesson ? lessonSteps(lesson) : []), [lesson]);
   const [stage, setStage] = useState<Stage>({ kind: 'intro' });
@@ -289,7 +310,7 @@ function Lesson() {
                 📌 Assigned
               </LinkButton>
               {nextLesson ? (
-                <Button size="lg" tone="sun" onClick={() => router.push(`/learn/lesson/?id=${nextLesson.id}`)}>
+                <Button size="lg" tone="sun" onClick={() => onNext(nextLesson.id)}>
                   Next lesson →
                 </Button>
               ) : (
