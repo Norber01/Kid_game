@@ -89,9 +89,11 @@ jobs:
       - name: Publish the website to Cloudflare Pages
         # Only once Firebase is connected: a live site with no accounts behind it would not work.
         if: env.HAS_CLOUDFLARE == 'true' && env.HAS_FIREBASE == 'true'
+        # Run from apps/web: at the repo root Wrangler would mistake our Firebase `functions/` folder for Pages Functions.
+        working-directory: apps/web
         run: |
           npx --yes wrangler@4 pages project create "$PAGES_PROJECT" --production-branch main 2>/dev/null || true
-          npx --yes wrangler@4 pages deploy apps/web/out --project-name "$PAGES_PROJECT" --branch main --commit-dirty=true
+          npx --yes wrangler@4 pages deploy out --project-name "$PAGES_PROJECT" --branch main --commit-dirty=true
 
       # ---------- Media Worker (pictures and uploads) ----------
       - name: Deploy the media Worker
