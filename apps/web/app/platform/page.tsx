@@ -5,7 +5,8 @@ import { isPaid, planById, plansFor } from '@funpath/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Button, Card, ErrorNote, inputCls, Logo, Pill, SectionTitle, Toast } from '@/components/ui';
+import { Button, Card, ErrorNote, Field, inputCls, Logo, Pill, SectionTitle, Toast } from '@/components/ui';
+import { getBackend } from '@/lib/backend';
 import { useList, useSession } from '@/lib/session';
 import { attempt } from '@/lib/staff';
 
@@ -40,12 +41,7 @@ export default function PlatformPage() {
           <Card className="mx-auto mt-10 max-w-lg">
             <h1 className="text-2xl font-extrabold">🛡️ FuNPath staff</h1>
             {!user ? (
-              <p className="mt-2 text-muted">
-                Sign in first (School / Parent door, with your FuNPath email), then come back here.{' '}
-                <Link className="font-bold text-sky underline" href="/signin/">
-                  Sign in
-                </Link>
-              </p>
+              <StaffAccount />
             ) : (
               <>
                 <p className="mt-2 text-muted">
@@ -88,6 +84,87 @@ export default function PlatformPage() {
           </Card>
         )}
       </div>
+    </div>
+  );
+}
+
+/** FuNPath staff accounts belong to no school, so they are made here rather than on the school sign-up page. */
+function StaffAccount() {
+  const [mode, setMode] = useState<'new' | 'signin'>('new');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (mode === 'new' && password !== confirm) return setError('The two passwords are not the same. Type them again.');
+    setBusy(true);
+    try {
+      const b = await getBackend();
+      await b.ready();
+      if (mode === 'new') await b.registerStaff(email.trim(), password, name.trim());
+      else await b.signInStaff(email.trim(), password);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-3">
+      <p className="text-muted">Use the email on the FuNPath staff list. This account is only for running FuNPath, not for a school.</p>
+      <div className="mt-3 grid grid-cols-2 gap-2 rounded-2xl bg-paper p-1">
+        {(
+          [
+            ['new', 'Create staff account'],
+            ['signin', 'I have an account'],
+          ] as const
+        ).map(([m, label]) => (
+          <button
+            key={m}
+            type="button"
+            onClick={() => (setMode(m), setError(null))}
+            className={`rounded-xl px-2 py-2 text-sm font-bold ${mode === m ? 'border-2 border-ink bg-white' : 'text-muted'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <form className="mt-4 space-y-3" onSubmit={submit}>
+        {mode === 'new' ? (
+          <Field label="Your name">
+            <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} required />
+          </Field>
+        ) : null}
+        <Field label="Email">
+          <input className={inputCls} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+        </Field>
+        <Field label="Password" hint={mode === 'new' ? 'At least 8 characters.' : undefined}>
+          <input
+            className={inputCls}
+            type="password"
+            minLength={mode === 'new' ? 8 : undefined}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            autoComplete={mode === 'new' ? 'new-password' : 'current-password'}
+          />
+        </Field>
+        {mode === 'new' ? (
+          <Field label="Confirm password">
+            <input className={inputCls} type="password" minLength={8} value={confirm} onChange={(e) => setConfirm(e.target.value)} required autoComplete="new-password" />
+          </Field>
+        ) : null}
+        <ErrorNote error={error} />
+        <Button className="w-full" busy={busy}>
+          {mode === 'new' ? 'Create staff account' : 'Sign in'}
+        </Button>
+      </form>
     </div>
   );
 }
