@@ -8,7 +8,8 @@
     "start": "npx serve out -l 3000",
     "typecheck": "tsc --noEmit",
     "prebuild": "pnpm --filter sandbox build && mkdir -p public/blockly-media && cp -r node_modules/blockly/media/. public/blockly-media/",
-    "predev": "pnpm --filter sandbox build && mkdir -p public/blockly-media && cp -r node_modules/blockly/media/. public/blockly-media/"
+    "predev": "pnpm --filter sandbox build && mkdir -p public/blockly-media && cp -r node_modules/blockly/media/. public/blockly-media/",
+    "postbuild": "node scripts/precache-list.mjs"
   },
   "dependencies": {
     "@fontsource/baloo-2": "^5.3.1",

@@ -14,6 +14,7 @@ import { LessonGame } from '@/components/lesson-game';
 import { LearnerShell } from '@/components/shell';
 import { Button, Confetti, ErrorNote, LinkButton, Pill, ProgressBar } from '@/components/ui';
 import { saveStars, useLearner } from '@/lib/learner';
+import { isNetworkError, isOffline, queueLesson } from '@/lib/offline';
 import { useParam, useSession } from '@/lib/session';
 
 export default function LessonPage() {
@@ -104,7 +105,7 @@ function Lesson({ id, onNext }: { id: string | null; onNext: (id: string) => voi
   const [stage, setStage] = useState<Stage>({ kind: 'intro' });
   const [checks, setChecks] = useState<Record<string, string>>({});
   const [doneSteps, setDoneSteps] = useState<Set<number>>(new Set());
-  const [result, setResult] = useState<{ correct: number; total: number; xp: number; newBadges: string[] } | null>(null);
+  const [result, setResult] = useState<{ correct: number; total: number; xp: number; newBadges: string[]; pending?: boolean } | null>(null);
   const [game, setGame] = useState<{ correct: number; total: number; stars: number } | null>(null);
   const [round, setRound] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -127,13 +128,23 @@ function Lesson({ id, onNext }: { id: string | null; onNext: (id: string) => voi
   const finishSteps = async () => {
     setBusy(true);
     setError(null);
+    const save = { orgId: me!.orgId, lessonId: lesson.id, classId: classId ?? undefined, checkAnswers: checks };
+    // No connection: keep the lesson on the phone and send it when the internet is back.
+    const keepForLater = () => {
+      queueLesson(save);
+      setResult({ correct: 0, total: 0, xp: 0, newBadges: [], pending: true });
+      setStage({ kind: 'game' });
+      window.scrollTo({ top: 0 });
+    };
     try {
-      const r = await backend!.call('completeLesson', { orgId: me!.orgId, lessonId: lesson.id, classId: classId ?? undefined, checkAnswers: checks });
+      if (isOffline()) return keepForLater();
+      const r = await backend!.call('completeLesson', save);
       setResult(r);
       setStage({ kind: 'game' });
       window.scrollTo({ top: 0 });
     } catch (e) {
-      setError((e as Error).message);
+      if (isNetworkError(e)) keepForLater();
+      else setError((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -222,7 +233,11 @@ function Lesson({ id, onNext }: { id: string | null; onNext: (id: string) => voi
 
       {stage.kind === 'game' ? (
         <div className="animate-pop">
-          {result ? (
+          {result?.pending ? (
+            <div className="mb-4 rounded-2xl border-2 border-sun bg-sun-soft p-3 text-center font-bold" data-testid="lesson-pending">
+              📶 Lesson kept on this device. It will be sent and your XP added when the internet is back.
+            </div>
+          ) : result ? (
             <div className="mb-4 rounded-2xl border-2 border-leaf bg-leaf-soft p-3 text-center font-bold">
               ✅ Lesson saved: {result.correct}/{result.total} checks right{result.xp ? ` · +${result.xp} XP` : ''}
               {result.newBadges.length ? ` · 🏅 ${result.newBadges.join(', ')}` : ''}
@@ -246,7 +261,7 @@ function Lesson({ id, onNext }: { id: string | null; onNext: (id: string) => voi
           <h2 className="mt-2 text-4xl font-extrabold">Lesson complete!</h2>
           {game ? <div className="mt-2 text-4xl tracking-widest">{'⭐'.repeat(game.stars)}{'☆'.repeat(3 - game.stars)}</div> : null}
           <p className="mt-2 text-white/80">
-            {result ? `${result.correct} of ${result.total} checks right` : ''}
+            {result?.pending ? 'Saved on this device. It will be sent when you are back online.' : result ? `${result.correct} of ${result.total} checks right` : ''}
             {result?.xp ? ` · +${result.xp} XP` : ''}
           </p>
           {nextLesson ? (

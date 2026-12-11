@@ -148,7 +148,10 @@ export function Toast({ message, tone = 'leaf', onDone }: { message: string | nu
 
 export function ErrorNote({ error }: { error: string | null }) {
   if (!error) return null;
-  return <div className="animate-shake rounded-xl border-2 border-tomato bg-tomato-soft px-3 py-2 text-sm font-bold text-tomato" role="alert">{error}</div>;
+  // With no connection the server's message means nothing to a child: say what is going on.
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  const text = offline ? '📶 No internet right now. This needs a connection. Try again when you are back online.' : error;
+  return <div className="animate-shake rounded-xl border-2 border-tomato bg-tomato-soft px-3 py-2 text-sm font-bold text-tomato" role="alert">{text}</div>;
 }
 
 const CONFETTI = ['#FFC83D', '#0E9384', '#F26D0F', '#2F80ED', '#7B4BD6'];

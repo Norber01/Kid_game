@@ -5,6 +5,7 @@ import { isPaid, levelFor, ROLE_LABELS, type Role } from '@funpath/shared';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
+import { useConnection } from '@/lib/offline';
 import { useDoc, useSession } from '@/lib/session';
 import { Logo, Pill } from './ui';
 
@@ -220,7 +221,10 @@ export function Shell({ allow, nav, children }: { allow: Role[]; nav: NavItem[];
           </>
         ) : null}
       </header>
-      <main className="px-4 pt-4 pb-28 md:px-10 md:pt-8 md:pb-12">{children}</main>
+      <main className="px-4 pt-4 pb-28 md:px-10 md:pt-8 md:pb-12">
+        <OfflineBar />
+        {children}
+      </main>
       <nav className="fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t-2 border-ink/10 bg-white md:hidden">
         {items.map((n) => {
           const active = n.href === path;
@@ -234,6 +238,30 @@ export function Shell({ allow, nav, children }: { allow: Role[]; nav: NavItem[];
       </nav>
     </div>
   );
+}
+
+/** Tells the child when there is no internet, and when kept lessons have been sent. */
+function OfflineBar() {
+  const { backend } = useSession();
+  const { online, waiting, justSent, clearSent } = useConnection(backend);
+  useEffect(() => {
+    if (!justSent) return;
+    const t = setTimeout(clearSent, 6000);
+    return () => clearTimeout(t);
+  }, [justSent, clearSent]);
+  if (!online)
+    return (
+      <div className="mb-4 rounded-2xl border-2 border-sun bg-sun-soft px-4 py-2 text-sm font-bold" data-testid="offline-bar" role="status">
+        📶 You are offline. Lessons and the library still work{waiting ? ` · ${waiting} lesson${waiting > 1 ? 's' : ''} waiting to send` : ''}. Quizzes and Game Zone scores need the internet.
+      </div>
+    );
+  if (justSent)
+    return (
+      <div className="mb-4 rounded-2xl border-2 border-leaf bg-leaf-soft px-4 py-2 text-sm font-bold" data-testid="outbox-sent" role="status">
+        ✅ Back online: {justSent} saved lesson{justSent > 1 ? 's' : ''} sent and your XP added.
+      </div>
+    );
+  return null;
 }
 
 export const LearnerShell = ({ children }: { children: ReactNode }) => (
