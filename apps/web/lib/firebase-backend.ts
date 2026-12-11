@@ -96,9 +96,19 @@ export async function createFirebaseBackend(): Promise<Backend> {
         'too-many-requests': 'Too many tries. Wait a minute and try again.',
         'email-already-in-use': 'An account with that email already exists.',
         'weak-password': 'Use at least 8 characters for your password.',
+        'operation-not-allowed': 'Email sign-up is switched off. In Firebase: Authentication → Sign-in method → Email/Password → Enable.',
+        'admin-restricted-operation': 'New accounts are switched off. In Firebase: Authentication → Settings → User actions → tick “Enable create (sign-up)”.',
+        'api-key-not-valid.-please-pass-a-valid-api-key.': 'The website has the wrong Firebase apiKey. Check FIREBASE_API_KEY in GitHub, then run Deploy again.',
+        'invalid-api-key': 'The website has the wrong Firebase apiKey. Check FIREBASE_API_KEY in GitHub, then run Deploy again.',
+        'unauthorized-domain': 'This website address is not allowed yet. In Firebase: Authentication → Settings → Authorized domains → add it.',
+        'firebase-app-check-token-is-invalid.': 'The anti-bot check failed. Check the reCAPTCHA key in App Check and RECAPTCHA_SITE_KEY in GitHub.',
       };
       const raw = err.message ?? '';
-      throw new BackendError(code, friendly[code] ?? (raw && !raw.startsWith('Firebase:') ? raw : 'Something went wrong. Please try again.'));
+      // Unknown Firebase errors keep their code, so a screenshot tells us exactly what went wrong.
+      throw new BackendError(
+        code,
+        friendly[code] ?? (raw && !raw.startsWith('Firebase:') ? raw : `Something went wrong. Please try again. (${code})`),
+      );
     }
   };
 
