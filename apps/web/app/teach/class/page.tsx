@@ -209,12 +209,12 @@ function Assignments({ c }: { c: Ctx }) {
   const [busy, setBusy] = useState(false);
 
   const options = useMemo(() => {
-    if (type === 'lesson') return CATALOG_LESSONS.map((l) => ({ id: l.id, title: l.title, emoji: l.emoji, tag: `${l.subject} · ${l.level}` }));
+    if (type === 'lesson') return [...CATALOG_LESSONS].sort((x, y) => Number(y.level === c.cls.level) - Number(x.level === c.cls.level)).map((l) => ({ id: l.id, title: l.title, emoji: l.emoji, tag: `${l.subject} · ${l.level}` }));
     if (type === 'quiz') return (quizzes ?? []).map((q) => ({ id: q.id, title: q.data.title, emoji: q.data.emoji, tag: `${q.data.subject} · ${q.data.questions.length} questions` }));
     if (type === 'game') return GAMES.map((g) => ({ id: g.id, title: g.name, emoji: g.emoji, tag: g.subject }));
     if (type === 'business') return [{ id: 'business', title: 'Play this week in Business World', emoji: '🍅', tag: 'Business' }];
     return [{ id: 'studio', title: 'Build and share a project', emoji: '🛠️', tag: 'Create Studio' }];
-  }, [type, quizzes]);
+  }, [type, quizzes, c.cls.level]);
   const chosen = options.find((o) => o.id === refId) ?? options[0];
 
   const add = async () => {

@@ -129,6 +129,16 @@ describe('catalog content', () => {
     expect(CATALOG_LESSONS.length).toBeGreaterThanOrEqual(15);
     expect(CATALOG_QUIZZES.length).toBeGreaterThanOrEqual(12);
   });
+  it('gives every class from KG1 to SHS3 at least 6 lessons, one per subject it needs', () => {
+    const levels = ['KG1', 'KG2', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'JHS1', 'JHS2', 'JHS3', 'SHS1', 'SHS2', 'SHS3'];
+    for (const lv of levels) {
+      const ls = CATALOG_LESSONS.filter((l) => l.level === lv);
+      expect(ls.length, lv).toBeGreaterThanOrEqual(6);
+      const subjects = new Set(ls.map((l) => l.subject));
+      const need = ['Maths', 'English', 'Science', 'ICT', 'Creative Arts', ...(lv.startsWith('P') && Number(lv[1]) >= 4 || lv.startsWith('JHS') || lv.startsWith('SHS') ? ['Business'] : [])];
+      for (const sub of need) expect(subjects.has(sub as never), `${lv} ${sub}`).toBe(true);
+    }
+  });
   it('every quiz is answerable: grading its own keys scores 100%', () => {
     for (const { quiz, keys } of CATALOG_QUIZZES) {
       const answers = Object.fromEntries(quiz.questions.map((q) => [q.id, keys[q.id]!.answer]));
@@ -147,6 +157,8 @@ describe('catalog content', () => {
       for (const b of l.blocks) {
         if (b.type === 'check') expect(b.options).toContain(b.answer);
         if (b.type === 'match') expect(new Set(b.pairs.map((p) => p[1])).size).toBe(b.pairs.length);
+        if (b.type === 'flashcards') expect(new Set(b.cards.map((c) => c.back)).size, l.id).toBe(b.cards.length);
+        if (b.type === 'order') expect(new Set(b.items).size, l.id).toBe(b.items.length);
       }
     }
   });
@@ -185,7 +197,8 @@ describe('lessons in stages', () => {
     const p4 = lessonPath('P4');
     expect(p4.main.every((l) => l.level === 'P4')).toBe(true);
     expect(p4.main.length + p4.extra.length).toBeGreaterThanOrEqual(6);
-    expect(lessonPath('SHS1').extra.length).toBeGreaterThan(0);
+    expect(lessonPath('SHS1').main.length).toBeGreaterThanOrEqual(6);
+    expect(lessonPath('Adult').extra.length).toBeGreaterThan(0);
     expect(lessonGameStars(9, 10)).toBe(3);
     expect(lessonGameStars(6, 10)).toBe(2);
     expect(lessonGameStars(1, 10)).toBe(1);
