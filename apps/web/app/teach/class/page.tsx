@@ -24,7 +24,7 @@ import { TeacherShell } from '@/components/shell';
 import { SitePreview, type SiteData } from '@/components/site-builder';
 import { Button, Card, Coins, dueLabel, Empty, ErrorNote, Field, inputCls, Pill, ProgressBar, Ring, timeAgo, Toast } from '@/components/ui';
 import { useData, useDoc, useList, useParam, useSession } from '@/lib/session';
-import { attempt, useStaff } from '@/lib/staff';
+import { attempt, isViewOnly, useStaff } from '@/lib/staff';
 
 export default function ClassPage() {
   return (
@@ -49,6 +49,8 @@ interface Ctx {
   classId: string;
   cls: ClassDoc;
   toast: (m: string) => void;
+  /** A school's boss: sees everything, changes nothing. */
+  viewOnly: boolean;
 }
 
 function ClassView() {
@@ -61,7 +63,8 @@ function ClassView() {
   if (cls === null) return <Empty emoji="🔍" title="Class not found">It may have been archived.</Empty>;
   if (!cls) return null;
   const centre = s.centres.find((c) => c.id === cls.centreId);
-  const ctx: Ctx = { orgId: s.orgId, classId, cls, toast: setToast };
+  const viewOnly = isViewOnly(s);
+  const ctx: Ctx = { orgId: s.orgId, classId, cls, toast: setToast, viewOnly };
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -83,7 +86,7 @@ function ClassView() {
       </div>
 
       <div className="mb-6 flex gap-2 overflow-x-auto pb-1">
-        {TABS.map((t) => (
+        {TABS.filter((t) => !viewOnly || t.id !== 'business').map((t) => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
@@ -94,6 +97,11 @@ function ClassView() {
         ))}
       </div>
 
+      {viewOnly ? (
+        <p className="mb-4 rounded-2xl border-2 border-sky/30 bg-sky-soft px-4 py-2 text-sm font-bold" data-testid="view-only">
+          👀 View only. The class teacher adds students, sets work and posts news.
+        </p>
+      ) : null}
       {tab === 'roster' ? <Roster c={ctx} /> : null}
       {tab === 'work' ? <Assignments c={ctx} /> : null}
       {tab === 'results' ? <Results c={ctx} /> : null}
@@ -136,7 +144,7 @@ function Roster({ c }: { c: Ctx }) {
           </b>{' '}
           and their name.
         </p>
-        <Button onClick={() => setAdding((v) => !v)}>{adding ? 'Close' : '＋ Add learner'}</Button>
+        {c.viewOnly ? null : <Button onClick={() => setAdding((v) => !v)}>{adding ? 'Close' : '＋ Add learner'}</Button>}
       </div>
       {adding ? <AddLearner centreId={c.cls.centreId} level={c.cls.level} classId={c.classId} title={`Add a learner to ${c.cls.name}`} /> : null}
       {rows && rows.length === 0 ? <Empty emoji="🪑" title="No learners yet">Add learners above: a name is all you need.</Empty> : null}
@@ -227,55 +235,57 @@ function Assignments({ c }: { c: Ctx }) {
   const sorted = [...(list ?? [])].sort((a, b) => b.data.dueAt - a.data.dueAt);
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
+      {c.viewOnly ? null : (
       <Card tone="sun">
-        <h2 className="text-xl font-bold">Set new work</h2>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {(['lesson', 'quiz', 'game', 'business', 'project'] as const).map((t) => (
-            <button
-              key={t}
-              onClick={() => {
-                setType(t);
-                setRefId('');
-              }}
-              className={`rounded-full border-2 px-3 py-1 text-sm font-bold capitalize ${type === t ? 'border-ink bg-ink text-white' : 'border-ink/20 bg-white'}`}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
-        <div className="mt-3 max-h-72 space-y-1.5 overflow-y-auto pr-1">
-          {options.map((o) => (
-            <button
-              key={o.id}
-              onClick={() => setRefId(o.id)}
-              className={`flex w-full items-center gap-3 rounded-xl border-2 p-2 text-left ${chosen?.id === o.id ? 'border-ink bg-white shadow-[0_3px_0_0_#142050]' : 'border-transparent bg-white/60 hover:bg-white'}`}
-            >
-              <span className="text-2xl">{o.emoji}</span>
-              <span className="flex-1">
-                <span className="block font-bold">{o.title}</span>
-                <span className="text-xs text-muted">{o.tag}</span>
-              </span>
-            </button>
-          ))}
-        </div>
-        <div className="mt-3 flex flex-wrap items-end gap-3">
-          <Field label="Due in">
-            <select className={inputCls} value={days} onChange={(e) => setDays(Number(e.target.value))}>
-              {[1, 2, 3, 5, 7, 14].map((d) => (
-                <option key={d} value={d}>
-                  {d} {d === 1 ? 'day' : 'days'}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Button tone="leaf" busy={busy} onClick={add} disabled={!chosen}>
-            Assign to {c.cls.name}
-          </Button>
-        </div>
-        <div className="mt-2">
-          <ErrorNote error={error} />
-        </div>
-      </Card>
+          <h2 className="text-xl font-bold">Set new work</h2>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {(['lesson', 'quiz', 'game', 'business', 'project'] as const).map((t) => (
+              <button
+                key={t}
+                onClick={() => {
+                  setType(t);
+                  setRefId('');
+                }}
+                className={`rounded-full border-2 px-3 py-1 text-sm font-bold capitalize ${type === t ? 'border-ink bg-ink text-white' : 'border-ink/20 bg-white'}`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+          <div className="mt-3 max-h-72 space-y-1.5 overflow-y-auto pr-1">
+            {options.map((o) => (
+              <button
+                key={o.id}
+                onClick={() => setRefId(o.id)}
+                className={`flex w-full items-center gap-3 rounded-xl border-2 p-2 text-left ${chosen?.id === o.id ? 'border-ink bg-white shadow-[0_3px_0_0_#142050]' : 'border-transparent bg-white/60 hover:bg-white'}`}
+              >
+                <span className="text-2xl">{o.emoji}</span>
+                <span className="flex-1">
+                  <span className="block font-bold">{o.title}</span>
+                  <span className="text-xs text-muted">{o.tag}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="mt-3 flex flex-wrap items-end gap-3">
+            <Field label="Due in">
+              <select className={inputCls} value={days} onChange={(e) => setDays(Number(e.target.value))}>
+                {[1, 2, 3, 5, 7, 14].map((d) => (
+                  <option key={d} value={d}>
+                    {d} {d === 1 ? 'day' : 'days'}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Button tone="leaf" busy={busy} onClick={add} disabled={!chosen}>
+              Assign to {c.cls.name}
+            </Button>
+          </div>
+          <div className="mt-2">
+            <ErrorNote error={error} />
+          </div>
+        </Card>
+      )}
       <div>
         <h2 className="mb-3 text-xl font-bold">Set work</h2>
         {sorted.length === 0 ? <Empty emoji="📭" title="Nothing set yet" /> : null}
@@ -703,6 +713,7 @@ function Projects({ c }: { c: Ctx }) {
               <div className="text-sm text-muted">
                 by <b className="text-ink">{p.data.ownerName}</b> · gallery name <b className="text-plum">{p.data.pseudonym}</b> · {timeAgo(p.data.updatedAt)}
               </div>
+              {c.viewOnly ? null : (<>
               <Field label="Feedback for the learner">
                 <textarea
                   className={`${inputCls} mt-3 min-h-24`}
@@ -719,6 +730,7 @@ function Projects({ c }: { c: Ctx }) {
                   🔁 Ask for changes
                 </Button>
               </div>
+              </>)}
             </div>
           </Card>
         );
@@ -763,17 +775,19 @@ function News({ c }: { c: Ctx }) {
   };
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
+      {c.viewOnly ? null : (
       <Card tone="sun">
-        <h2 className="text-xl font-bold">Post to {c.cls.name}</h2>
-        <p className="text-sm text-muted">Learners see this on their home page. Announcements go one way: learners cannot reply or message each other.</p>
-        <textarea className={`${inputCls} mt-3 min-h-28`} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="Well done on the fractions quiz! 🎉 Business World week 5 closes on Friday." />
-        <div className="mt-3 flex items-center gap-3">
-          <Button tone="leaf" busy={busy} disabled={!text.trim()} onClick={post}>
-            📣 Post
-          </Button>
-          <ErrorNote error={error} />
-        </div>
-      </Card>
+          <h2 className="text-xl font-bold">Post to {c.cls.name}</h2>
+          <p className="text-sm text-muted">Learners see this on their home page. Announcements go one way: learners cannot reply or message each other.</p>
+          <textarea className={`${inputCls} mt-3 min-h-28`} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="Well done on the fractions quiz! 🎉 Business World week 5 closes on Friday." />
+          <div className="mt-3 flex items-center gap-3">
+            <Button tone="leaf" busy={busy} disabled={!text.trim()} onClick={post}>
+              📣 Post
+            </Button>
+            <ErrorNote error={error} />
+          </div>
+        </Card>
+      )}
       <div className="space-y-3">
         {list && list.length === 0 ? <Empty emoji="📭" title="No announcements yet" /> : null}
         {[...(list ?? [])]

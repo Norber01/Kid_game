@@ -100,6 +100,14 @@ describe('M1 done-when: organisations and accounts', () => {
     await expectCode(w.call(owner, 'signupOrg', { orgName: 'No Consent', country: 'GH', centres: [{ name: 'Main', region: 'Volta' }], adminDisplayName: 'Head' }), 'failed-precondition');
   });
 
+  it("lets a school's boss view classes but leaves students and classes to teachers", async () => {
+    const t = await setupOrg();
+    await expectCode(t.call(t.owner, 'createMember', { orgId: t.orgId, role: 'student', centreIds: [t.accra], displayName: 'Kwame' }), 'permission-denied');
+    await expectCode(t.call(t.owner, 'createClass', { orgId: t.orgId, centreId: t.accra, name: 'X', level: 'P4', subjects: ['Maths'] }), 'permission-denied');
+    await expectCode(t.call(t.owner, 'postAnnouncement', { orgId: t.orgId, classId: t.cls.classId, text: 'hi' }), 'permission-denied');
+    await t.call(t.teacher, 'postAnnouncement', { orgId: t.orgId, classId: t.cls.classId, text: 'Welcome!' });
+  });
+
   it('only creates accounts downwards and inside your centre', async () => {
     const t = await setupOrg();
     await expectCode(t.call(t.teacher, 'createMember', { orgId: t.orgId, role: 'teacher', centreIds: [t.accra], displayName: 'X' }), 'permission-denied');

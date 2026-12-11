@@ -17,8 +17,8 @@ export interface NavItem {
 
 /** The nine learner sections. Empty ones say "Coming soon", never a dead button. */
 export const LEARNER_NAV: NavItem[] = [
-  { href: '/learn/', label: 'Home', emoji: '🏠' },
-  { href: '/learn/lessons/', label: 'Lessons', emoji: '📚' },
+  { href: '/learn/', label: 'Lessons', emoji: '📚' },
+  { href: '/learn/assigned/', label: 'Assigned', emoji: '📌' },
   { href: '/learn/quizzes/', label: 'Quiz Arena', emoji: '🎯' },
   { href: '/learn/games/', label: 'Game Zone', emoji: '🎮' },
   { href: '/learn/business/', label: 'Business World', emoji: '🍅' },

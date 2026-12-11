@@ -1,6 +1,6 @@
 import { CreateClassInput, JoinClassInput, makeJoinCode, paths } from '@funpath/shared';
 import { z } from 'zod';
-import { audit, newId, parse, requireClassStaff, requireMember, STAFF } from './guards';
+import { audit, newId, parse, requireClassStaff, requireMember, requireNotSchoolBoss, STAFF } from './guards';
 import { CoreError, type Ctx } from './store';
 import type { AnnouncementDoc, AssignmentDoc, ClassDoc, EnrolmentDoc, MemberDoc } from './types';
 
@@ -20,6 +20,7 @@ export async function createClass(ctx: Ctx, input: unknown) {
   const caller = requireMember(ctx, data.orgId, STAFF);
   if (caller.role !== 'orgAdmin' && !caller.centreIds.includes(data.centreId))
     throw new CoreError('permission-denied', 'You can only create classes in your own centre.');
+  if (caller.role === 'orgAdmin') await requireNotSchoolBoss(ctx, data.orgId);
 
   return makeClass(ctx, data.orgId, {
     centreId: data.centreId,

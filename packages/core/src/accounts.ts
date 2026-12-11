@@ -139,6 +139,8 @@ export async function createMember(ctx: Ctx, input: unknown) {
   if (org.status !== 'active') throw new CoreError('failed-precondition', 'This organisation is read-only.');
   if (org.kind === 'family' && data.role !== 'student')
     throw new CoreError('permission-denied', 'A family account adds children only. Schools can add teachers.');
+  if (org.kind === 'school' && caller.role === 'orgAdmin' && data.role === 'student')
+    throw new CoreError('permission-denied', 'Teachers add students to their classes. School admins add teachers.');
 
   const members = await ctx.store.list<MemberDoc>(`orgs/${data.orgId}/members`);
   if (data.role === 'student') {
