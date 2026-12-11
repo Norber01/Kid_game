@@ -4,7 +4,7 @@ import type { MemberDoc, OrgDoc, ProgressDoc } from '@funpath/core';
 import { isPaid, levelFor, ROLE_LABELS, type Role } from '@funpath/shared';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useDoc, useSession } from '@/lib/session';
 import { Logo, Pill } from './ui';
 
@@ -114,6 +114,7 @@ export function Shell({ allow, nav, children }: { allow: Role[]; nav: NavItem[];
     else if (paid === false && isAdmin && path !== BILLING) router.replace(BILLING);
   }, [loading, user, allow, router, paid, isAdmin, path]);
 
+  const [menu, setMenu] = useState(false);
   const signOut = () => backend?.signOut().then(() => router.replace('/signin/'));
   if (org && paid === false && !isAdmin) return <Locked org={org} onSignOut={signOut} />;
 
@@ -189,7 +190,35 @@ export function Shell({ allow, nav, children }: { allow: Role[]; nav: NavItem[];
               Switch
             </Link>
           ) : null}
+          {/* The phone has no sidebar: the account menu (and Sign out) lives here. */}
+          <button
+            aria-label="My account"
+            aria-expanded={menu}
+            onClick={() => setMenu(!menu)}
+            className="grid h-9 w-9 place-items-center rounded-full border-2 border-ink bg-sky-soft font-display font-bold"
+          >
+            {(member?.displayName ?? user.displayName).slice(0, 1).toUpperCase()}
+          </button>
         </div>
+        {menu ? (
+          <>
+            <button aria-label="Close menu" className="fixed inset-0 z-40 cursor-default" onClick={() => setMenu(false)} />
+            <div className="animate-pop absolute top-full right-3 z-50 mt-2 w-64 rounded-2xl border-2 border-ink bg-white p-4 shadow-[0_4px_0_0_#142050]" data-testid="account-menu">
+              <div className="truncate font-bold">{member?.displayName ?? user.displayName}</div>
+              <div className="truncate text-xs text-muted">
+                {ROLE_LABELS[user.claims.role]} · {org?.name}
+              </div>
+              {lvl ? (
+                <div className="mt-1 text-xs font-bold">
+                  Level {lvl.level} · {progress!.xp} XP
+                </div>
+              ) : null}
+              <button className="btn-pop mt-3 w-full rounded-xl border-2 border-ink bg-tomato px-3 py-2 font-display font-bold text-white" onClick={signOut}>
+                🚪 Sign out
+              </button>
+            </div>
+          </>
+        ) : null}
       </header>
       <main className="px-4 pt-4 pb-28 md:px-10 md:pt-8 md:pb-12">{children}</main>
       <nav className="fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t-2 border-ink/10 bg-white md:hidden">
