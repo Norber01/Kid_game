@@ -14,6 +14,10 @@ const STYLE: Record<string, string> = {
   'word-builder': 'bg-gradient-to-br from-teal to-leaf text-white',
   'robot-coder': 'bg-gradient-to-br from-plum to-sky text-white',
   'memory-match': 'bg-gradient-to-br from-sun-soft to-sun text-ink',
+  'pattern-power': 'bg-gradient-to-br from-plum to-tomato text-white',
+  'drum-echo': 'bg-gradient-to-br from-orange to-sun text-ink',
+  'odd-one-out': 'bg-gradient-to-br from-sky-soft to-sky text-ink',
+  'mini-sudoku': 'bg-gradient-to-br from-leaf to-teal text-white',
 };
 
 export default function GameZone() {

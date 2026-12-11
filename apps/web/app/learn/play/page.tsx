@@ -1,7 +1,11 @@
 'use client';
 
 import {
+  DRUM_SECONDS,
   GAME_SECONDS,
+  ODD_SECONDS,
+  PATTERN_SECONDS,
+  SUDOKU_SECONDS,
   GAMES,
   MEMORY_SECONDS,
   PIZZA_SECONDS,
@@ -16,6 +20,7 @@ import {
 } from '@funpath/shared';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { DrumEcho, MiniSudoku, OddOneOut, PatternPower } from '@/components/games-brain';
 import { MemoryMatch, PizzaFractions, RobotCoder, WordBuilder } from '@/components/games-more';
 import { LearnerShell } from '@/components/shell';
 import { Button, Confetti, ErrorNote, LinkButton } from '@/components/ui';
@@ -28,7 +33,20 @@ const SECONDS: Record<string, number> = {
   'word-builder': WORD_BUILDER_SECONDS,
   'robot-coder': ROBOT_SECONDS,
   'memory-match': MEMORY_SECONDS,
+  'pattern-power': PATTERN_SECONDS,
+  'drum-echo': DRUM_SECONDS,
+  'odd-one-out': ODD_SECONDS,
+  'mini-sudoku': SUDOKU_SECONDS,
 };
+
+function levelForClass(cls: string | undefined): number {
+  if (!cls) return 2;
+  if (/^KG|^P[12]$/.test(cls)) return 1;
+  if (/^P3$/.test(cls)) return 2;
+  if (/^P[4-6]$/.test(cls)) return 3;
+  if (/^JHS/.test(cls)) return 4;
+  return 5;
+}
 
 type Session = { sessionId: string; seed: string; level: number };
 type Result = { score: number; correct: number; answered: number; xp: number; newBadges: string[] };
@@ -67,7 +85,9 @@ function Play() {
   const me = useLearner();
   const { backend } = useSession();
   const game = GAMES.find((g) => g.id === id);
-  const [level, setLevel] = useState(2);
+  // Start at a level that suits the child's class; they can still pick any level.
+  const [picked, setLevel] = useState<number | null>(null);
+  const level = picked ?? levelForClass(me?.level);
   const [session, setSession] = useState<Session | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -112,6 +132,10 @@ function Play() {
         {game.id === 'word-builder' ? <WordBuilder s={session} onFinish={finish} /> : null}
         {game.id === 'robot-coder' ? <RobotCoder s={session} onFinish={finish} /> : null}
         {game.id === 'memory-match' ? <MemoryMatch s={session} onFinish={finish} /> : null}
+        {game.id === 'pattern-power' ? <PatternPower s={session} onFinish={finish} /> : null}
+        {game.id === 'drum-echo' ? <DrumEcho s={session} onFinish={finish} /> : null}
+        {game.id === 'odd-one-out' ? <OddOneOut s={session} onFinish={finish} /> : null}
+        {game.id === 'mini-sudoku' ? <MiniSudoku s={session} onFinish={finish} /> : null}
       </div>
     );
   }

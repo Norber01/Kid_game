@@ -1,5 +1,6 @@
 import {
   CATALOG_QUIZZES,
+  catalogQuiz,
   CATALOG_LESSONS,
   GAME_IDS,
   GameRejected,
@@ -147,7 +148,8 @@ export async function completeLesson(ctx: Ctx, input: unknown) {
 }
 
 async function loadQuiz(ctx: Ctx, orgId: string, quizId: string): Promise<Quiz> {
-  const quiz = await ctx.store.get<Quiz>(paths.quiz(orgId, quizId));
+  // Starter quizzes added after an org signed up are served from the catalog.
+  const quiz = (await ctx.store.get<Quiz>(paths.quiz(orgId, quizId))) ?? catalogQuiz(quizId)?.quiz;
   if (!quiz) throw new CoreError('not-found', 'Quiz not found.');
   return quiz;
 }
@@ -184,7 +186,9 @@ export async function submitQuiz(ctx: Ctx, input: unknown) {
   if (attempt.status !== 'started') throw new CoreError('failed-precondition', 'This attempt was already submitted.');
 
   const quiz = await loadQuiz(ctx, data.orgId, data.quizId);
-  const keyDoc = await ctx.store.get<{ keys: Record<string, QuizKey> }>(paths.quizKeys(data.orgId, data.quizId));
+  const keyDoc =
+    (await ctx.store.get<{ keys: Record<string, QuizKey> }>(paths.quizKeys(data.orgId, data.quizId))) ??
+    (catalogQuiz(data.quizId) ? { keys: catalogQuiz(data.quizId)!.keys } : null);
   if (!keyDoc) throw new CoreError('failed-precondition', 'This quiz has no answer key yet.');
 
   let result;

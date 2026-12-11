@@ -105,7 +105,8 @@ export async function signupOrg(ctx: Ctx, input: unknown) {
   await ctx.store.set(paths.user(uid), user);
 
   // Every org starts with the platform's starter quiz bank so teachers can assign it on day one.
-  for (const { quiz, keys } of CATALOG_QUIZZES) {
+  // Lesson quizzes (lq-…) are served from the catalog, so sign-up stays quick.
+  for (const { quiz, keys } of CATALOG_QUIZZES.filter((q) => !q.quiz.id.startsWith('lq-'))) {
     await ctx.store.set(paths.quiz(orgId, quiz.id), quiz);
     await ctx.store.set(paths.quizKeys(orgId, quiz.id), { keys });
   }

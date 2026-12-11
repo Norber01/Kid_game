@@ -269,6 +269,19 @@ describe('M4 done-when: server-graded quiz', () => {
     await expectCode(t.call(kofi, 'submitQuiz', { orgId: t.orgId, quizId: CATALOG_QUIZ.id, attemptId: again.attemptId, answers: {} }), 'failed-precondition');
     await expectCode(t.call(t.learners[1]!, 'submitQuiz', { orgId: t.orgId, quizId: CATALOG_QUIZ.id, attemptId: again.attemptId, answers: {} }), 'not-found');
   });
+  it('serves a lesson quiz to an org that signed up before it existed', async () => {
+    const t = await setupOrg();
+    const kofi = t.learners[0]!;
+    const { CATALOG_QUIZZES } = await import('@funpath/shared');
+    const lq = CATALOG_QUIZZES.find((q) => q.quiz.id === 'lq-fractions-market')!;
+    await t.store.delete(`orgs/${t.orgId}/quizzes/${lq.quiz.id}`);
+    await t.store.delete(`orgs/${t.orgId}/quizzes/${lq.quiz.id}/keys/answers`);
+    const s = await t.call(kofi, 'startQuiz', { orgId: t.orgId, quizId: lq.quiz.id });
+    t.tick(20_000);
+    const answers = Object.fromEntries(Object.entries(lq.keys).map(([k, v]) => [k, v.answer as string]));
+    const r = await t.call(kofi, 'submitQuiz', { orgId: t.orgId, quizId: lq.quiz.id, attemptId: s.attemptId, answers });
+    expect(r.percent).toBe(100);
+  });
 });
 
 describe('M5: game scores are replayed on the server', () => {

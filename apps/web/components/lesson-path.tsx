@@ -28,7 +28,8 @@ export function LessonPathPage() {
   }, [me]);
   if (!me) return null;
 
-  const { main, extra } = lessonPath(me.level);
+  // No class yet: nothing to walk through, but every lesson is one tap away in the library.
+  const { main, extra } = me.level ? lessonPath(me.level) : { main: [] as Lesson[], extra: [] as Lesson[] };
   const done = new Set(me.progress?.lessonsDone ?? []);
   const xp = me.progress?.xp ?? 0;
   const lvl = levelFor(xp);
@@ -70,7 +71,18 @@ export function LessonPathPage() {
         </Link>
       ) : null}
 
-      <Path lessons={main} done={done} stars={stars} />
+      {main.length ? (
+        <Path lessons={main} done={done} stars={stars} />
+      ) : (
+        <div className="mt-8 rounded-[28px] border-2 border-dashed border-ink/30 bg-white p-6 text-center" data-testid="no-class-lessons">
+          <div className="text-5xl">🧭</div>
+          <h2 className="mt-2 text-2xl font-extrabold">{me.level ? `No ${me.level} lessons yet` : 'You are not in a class yet'}</h2>
+          <p className="mt-1 text-muted">{me.level ? 'More are on the way.' : 'Ask your teacher to add you to a class.'} Meanwhile, pick any lesson you like.</p>
+          <LinkButton href="/learn/lessons/" tone="sun" className="mt-4">
+            📖 See all lessons
+          </LinkButton>
+        </div>
+      )}
 
       {extra.length ? (
         <>
@@ -80,7 +92,10 @@ export function LessonPathPage() {
         </>
       ) : null}
 
-      <div className="mt-10 flex justify-center">
+      <div className="mt-10 flex flex-wrap justify-center gap-3">
+        <LinkButton href="/learn/lessons/" tone="white" size="lg">
+          📖 All lessons
+        </LinkButton>
         <LinkButton href="/learn/assigned/" tone="sun" size="lg">
           Next: 📌 Assigned →
         </LinkButton>

@@ -43,7 +43,7 @@ function useCountdown(seconds: number, onEnd: () => void) {
 }
 
 /** Shared game plumbing: a clock that starts with the round, a move list, and finishing once. */
-function useRound<M extends { t: number }>(seconds: number, onFinish: (m: M[]) => void, minGap: number) {
+export function useRound<M extends { t: number }>(seconds: number, onFinish: (m: M[]) => void, minGap: number) {
   const t0 = useRef(Date.now());
   const moves = useRef<M[]>([]);
   const done = useRef(false);
@@ -58,7 +58,7 @@ function useRound<M extends { t: number }>(seconds: number, onFinish: (m: M[]) =
   return { moves, end, left, now, done };
 }
 
-function TimerBar({ left, total, children }: { left: number; total: number; children?: React.ReactNode }) {
+export function TimerBar({ left, total, children }: { left: number; total: number; children?: React.ReactNode }) {
   return (
     <div className="flex items-center gap-3">
       <div className="h-4 flex-1 overflow-hidden rounded-full border-2 border-ink bg-white">

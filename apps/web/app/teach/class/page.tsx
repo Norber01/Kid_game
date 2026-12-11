@@ -14,7 +14,7 @@ import type {
   ProjectDoc,
   VentureDoc,
 } from '@funpath/core';
-import { CATALOG_LESSONS, GAMES, levelFor, type Quiz } from '@funpath/shared';
+import { CATALOG_LESSONS, CATALOG_QUIZZES, GAMES, levelFor, type Quiz } from '@funpath/shared';
 import { MEASURE_LABELS, netWorth, roundView } from '@funpath/sim';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
@@ -210,7 +210,12 @@ function Assignments({ c }: { c: Ctx }) {
 
   const options = useMemo(() => {
     if (type === 'lesson') return [...CATALOG_LESSONS].sort((x, y) => Number(y.level === c.cls.level) - Number(x.level === c.cls.level)).map((l) => ({ id: l.id, title: l.title, emoji: l.emoji, tag: `${l.subject} · ${l.level}` }));
-    if (type === 'quiz') return (quizzes ?? []).map((q) => ({ id: q.id, title: q.data.title, emoji: q.data.emoji, tag: `${q.data.subject} · ${q.data.questions.length} questions` }));
+    if (type === 'quiz') {
+      const all = [...(quizzes ?? []).map((q) => q.data), ...CATALOG_QUIZZES.map((q) => q.quiz).filter((c) => !(quizzes ?? []).some((q) => q.id === c.id))];
+      return all
+        .sort((x, y) => Number(y.level === c.cls.level) - Number(x.level === c.cls.level))
+        .map((q) => ({ id: q.id, title: q.title, emoji: q.emoji, tag: `${q.subject} · ${q.level} · ${q.questions.length} questions` }));
+    }
     if (type === 'game') return GAMES.map((g) => ({ id: g.id, title: g.name, emoji: g.emoji, tag: g.subject }));
     if (type === 'business') return [{ id: 'business', title: 'Play this week in Business World', emoji: '🍅', tag: 'Business' }];
     return [{ id: 'studio', title: 'Build and share a project', emoji: '🛠️', tag: 'Create Studio' }];

@@ -9,6 +9,8 @@ import { useDoc, useSession } from '@/lib/session';
 import { Logo, Pill } from './ui';
 
 export interface NavItem {
+  /** Label for the phone menu, when the first word alone would not make sense. */
+  short?: string;
   href: string;
   label: string;
   emoji: string;
@@ -19,6 +21,7 @@ export interface NavItem {
 export const LEARNER_NAV: NavItem[] = [
   { href: '/learn/', label: 'Lessons', emoji: '📚' },
   { href: '/learn/assigned/', label: 'Assigned', emoji: '📌' },
+  { href: '/learn/lessons/', label: 'All lessons', short: 'Library', emoji: '📖' },
   { href: '/learn/quizzes/', label: 'Quiz Arena', emoji: '🎯' },
   { href: '/learn/games/', label: 'Game Zone', emoji: '🎮' },
   { href: '/learn/business/', label: 'Business World', emoji: '🍅' },
@@ -195,7 +198,7 @@ export function Shell({ allow, nav, children }: { allow: Role[]; nav: NavItem[];
           return (
             <Link key={n.href} href={n.href} className={`flex min-w-[68px] flex-1 flex-col items-center py-2 text-[10px] font-bold ${active ? 'text-tomato' : 'text-muted'}`}>
               <span className="text-xl">{n.emoji}</span>
-              {n.label.split(' ')[0]}
+              {n.short ?? n.label.split(' ')[0]}
             </Link>
           );
         })}
