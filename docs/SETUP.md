@@ -98,7 +98,7 @@ Result: Claude opens a pull request and turns on auto-merge. GitHub merges it **
 ### Test it
 
 1. Open **funpath-dev.pages.dev** → **Sign in → School / Parent → Open an account** → create a school. You land on **Plan & billing**: the school is locked until it pays.
-   - Without Paystack (Part C2), open it yourself: sign in with your `PLATFORM_ADMIN_EMAILS` email (sign up first if needed, using **FuNPath staff** at the bottom of the sign-up page), go to **/platform/** → **Confirm my email** → click the link in the email → **Claim staff access** → **Open by hand** next to the school.
+   - Without Paystack (Part C2), open it yourself: go to **/platform/** → **Create staff account** with your `PLATFORM_ADMIN_EMAILS` email (use a different email from your school) → **Confirm my email** → click the link in the email → **Claim staff access** → **Open by hand** next to the school.
 2. **People**: the top shows your two codes. **Student code** is for students (teachers can see it too); **Teacher code** is for staff only. **🔄 Make a new code** if one gets out.
 3. **People → Add teacher** → type a name (phone and email are optional) → **Add**.
 4. In a private window: **Sign in → 👩🏾‍🏫 Teacher** → the teacher code + the teacher's name. Create a class → **Add learner** → type the learner's name → **Add**.
