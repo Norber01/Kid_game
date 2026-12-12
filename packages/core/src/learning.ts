@@ -29,6 +29,7 @@ import { z } from 'zod';
 import { emptyProgress } from './accounts';
 import { dayKey, newId, parse, requireMember } from './guards';
 import { CoreError, docId, type Ctx } from './store';
+import { addTeamXp } from './fun';
 import type { AttemptDoc, EnrolmentDoc, MemberDoc, ProgressDoc, XpEntryDoc } from './types';
 
 async function loadProgress(ctx: Ctx, orgId: string, uid: string): Promise<ProgressDoc> {
@@ -76,6 +77,7 @@ export async function awardXp(
     paid = awarded;
     progress.xp += paid;
     progress.xpToday.bySource[source] = (progress.xpToday.bySource[source] ?? 0) + paid;
+    await addTeamXp(ctx, orgId, uid, paid);
   }
 
   // Streak: consecutive days with any learning activity.

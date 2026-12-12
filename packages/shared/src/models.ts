@@ -191,4 +191,6 @@ export interface Lesson {
   minutes: number;
   emoji: string;
   blocks: LessonBlock[];
+  /** Story lessons: who the story is about, e.g. "Ama and Kofi". */
+  story?: string;
 }

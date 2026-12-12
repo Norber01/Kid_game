@@ -5,11 +5,14 @@
  * Each stage opens once the one before it is finished; stars come from
  * Lesson Blast. Assigned work is the next page.
  */
-import { lessonPath, levelFor, type Lesson } from '@funpath/shared';
+import { dayKey } from '@funpath/core';
+import { DEFAULT_TEAM_GOAL, DEFAULT_TEAM_REWARD, lessonPath, levelFor, mapZones, type Lesson, type PetState } from '@funpath/shared';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { LinkButton, Pill, ProgressBar } from '@/components/ui';
-import { loadStars, useLearner } from '@/lib/learner';
+import { PetAvatar } from '@/components/fun';
+import { LinkButton, ProgressBar } from '@/components/ui';
+import { play } from '@/lib/fun';
+import { loadStars, useLearner, type LearnerData } from '@/lib/learner';
 
 const SUBJECT_TONE: Record<string, string> = {
   Maths: 'bg-sky-soft',
@@ -47,6 +50,9 @@ export function LessonPathPage() {
       {/* Who and how far */}
       <div className="relative overflow-hidden rounded-[32px] border-2 border-ink bg-ink p-5 text-white shadow-[0_6px_0_0_#FF7A1A]">
         <div className="flex flex-wrap items-center gap-3">
+          <Link href="/learn/pet/" className="rounded-full bg-white/10 hover:bg-white/20" aria-label="My pet" data-testid="home-pet">
+            <PetAvatar pet={me.progress?.pet} xp={xp} size={64} />
+          </Link>
           <div className="flex-1">
             <div className="font-bold text-sun">Hi {name}! 👋🏾</div>
             <h1 className="text-3xl font-extrabold">My lessons{me.level ? ` · ${me.level}` : ''}</h1>
@@ -63,6 +69,11 @@ export function LessonPathPage() {
         </div>
       </div>
 
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <DailyCard me={me} />
+        <TeamCard me={me} />
+      </div>
+
       {assignedLeft ? (
         <Link href="/learn/assigned/" className="mt-4 flex items-center gap-3 rounded-2xl border-2 border-ink bg-sun-soft p-3 font-bold hover:bg-sun">
           <span className="text-2xl">📌</span>
@@ -72,7 +83,7 @@ export function LessonPathPage() {
       ) : null}
 
       {main.length ? (
-        <Path lessons={main} done={done} stars={stars} />
+        <AdventureMap lessons={main} done={done} stars={stars} pet={me.progress?.pet} xp={xp} uid={me.uid} />
       ) : (
         <div className="mt-8 rounded-[28px] border-2 border-dashed border-ink/30 bg-white p-6 text-center" data-testid="no-class-lessons">
           <div className="text-5xl">🧭</div>
@@ -158,5 +169,174 @@ function Path({ lessons, done, stars, open = false }: { lessons: Lesson[]; done:
         );
       })}
     </ol>
+  );
+}
+
+/** Today's challenge: a big invitation until it is done, then the streak. */
+function DailyCard({ me }: { me: LearnerData }) {
+  const doneToday = me.progress?.daily?.lastDay === dayKey(Date.now());
+  return (
+    <Link
+      href="/learn/daily/"
+      className={`btn-pop flex items-center gap-3 rounded-2xl border-2 border-ink p-3 font-bold ${doneToday ? 'bg-white' : 'animate-pulse-slow bg-sun'}`}
+      data-testid="daily-card"
+    >
+      <span className="text-3xl">{doneToday ? '✅' : '🎡'}</span>
+      <span className="flex-1">
+        <span className="block font-display text-lg">{doneToday ? 'Daily challenge done!' : 'Today’s challenge'}</span>
+        <span className="block text-sm font-normal">
+          {doneToday ? `🔥 ${me.progress?.streak.days ?? 0} day streak · back tomorrow` : '5 questions + spin the prize wheel'}
+        </span>
+      </span>
+      <span>→</span>
+    </Link>
+  );
+}
+
+/** The class's shared goal: everyone fills one bar together. */
+function TeamCard({ me }: { me: LearnerData }) {
+  const cls = me.classes[0];
+  if (!cls) return null;
+  const team = cls.data.team;
+  const xp = team?.xp ?? 0;
+  const goal = team?.goal ?? DEFAULT_TEAM_GOAL;
+  return (
+    <div className="rounded-2xl border-2 border-ink bg-leaf-soft p-3" data-testid="team-card">
+      <div className="flex items-center gap-2 font-bold">
+        <span className="text-2xl">{team?.reachedAt ? '🎉' : '🤝'}</span>
+        <span className="flex-1 leading-tight">
+          <span className="block font-display text-lg">{cls.data.name} team</span>
+          <span className="block text-sm font-normal">
+            {team?.reachedAt ? `Goal reached: ${team.reward}!` : `${Math.max(0, goal - xp)} XP to: ${team?.reward ?? DEFAULT_TEAM_REWARD}`}
+          </span>
+        </span>
+      </div>
+      <div className="mt-2">
+        <ProgressBar value={xp} max={goal} tone="leaf" />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The class's lessons as a journey: Village → Market → Forest → River → City,
+ * three stops each with a treasure chest at the end. The pet waits at the next stop.
+ */
+function AdventureMap({ lessons, done, stars, pet, xp, uid }: { lessons: Lesson[]; done: Set<string>; stars: Record<string, number>; pet?: PetState; xp: number; uid: string }) {
+  const firstOpen = lessons.findIndex((l) => !done.has(l.id));
+  const zones = mapZones(lessons);
+  return (
+    <div className="mt-6 space-y-5" data-testid="adventure-map">
+      {zones.map(({ zone, lessons: ls, start }, z) => {
+        const cleared = ls.every((l) => done.has(l.id));
+        const reached = firstOpen < 0 || start <= firstOpen;
+        return (
+          <section key={z} className={`relative overflow-hidden rounded-[32px] border-2 border-ink p-4 ${reached ? '' : 'opacity-70'}`} style={{ background: zone.tone }}>
+            <div aria-hidden className="pointer-events-none absolute -right-4 -bottom-6 text-[120px] opacity-15 select-none">
+              {zone.emoji}
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-3xl">{zone.emoji}</span>
+              <h2 className="font-display text-2xl font-extrabold">{zone.name}</h2>
+              {cleared ? <span className="ml-auto rounded-full bg-leaf px-2 py-0.5 text-xs font-bold text-white">Cleared!</span> : null}
+            </div>
+            <ol className="relative mt-3">
+              {ls.map((l, k) => {
+                const i = start + k;
+                const isDone = done.has(l.id);
+                const unlocked = isDone || i <= (firstOpen < 0 ? lessons.length : firstOpen);
+                const isNext = i === firstOpen;
+                const s = stars[l.id] ?? 0;
+                const pos = ['ml-[4%]', 'ml-[38%]', 'ml-[18%]'][k % 3];
+                const stop = (
+                  <div className={`flex items-center gap-3 ${pos}`}>
+                    <span
+                      className={`relative grid h-20 w-20 shrink-0 place-items-center rounded-full border-4 text-4xl ${
+                        isDone ? 'border-leaf bg-white' : isNext ? 'animate-bounce-slow border-ink bg-sun shadow-[0_5px_0_0_#142050]' : unlocked ? 'border-ink bg-white' : 'border-dashed border-ink/30 bg-white/60'
+                      }`}
+                    >
+                      {unlocked ? l.emoji : '🔒'}
+                      {isDone ? <span className="absolute -right-1 -bottom-1 grid h-7 w-7 place-items-center rounded-full bg-leaf text-sm text-white">✓</span> : null}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[11px] font-extrabold tracking-wider text-muted uppercase">
+                        Stop {i + 1} · {l.subject}
+                      </span>
+                      <span className="block font-display text-lg leading-tight font-bold">{l.title}</span>
+                      <span className="block text-sm">
+                        {isDone ? (
+                          <span className="font-bold text-leaf">{s ? '⭐'.repeat(s) + '☆'.repeat(3 - s) : '✓ Done'}</span>
+                        ) : isNext ? (
+                          <span className="font-bold text-tomato">▶ You are here · {l.minutes} min</span>
+                        ) : unlocked ? (
+                          <span className="text-muted">⏱ {l.minutes} min</span>
+                        ) : (
+                          <span className="text-muted">Locked</span>
+                        )}
+                      </span>
+                    </span>
+                    {isNext ? (
+                      <span className="hidden sm:block">
+                        <PetAvatar pet={pet} xp={xp} size={56} />
+                      </span>
+                    ) : null}
+                  </div>
+                );
+                return (
+                  <li key={l.id} className="relative py-2">
+                    {k > 0 ? <span aria-hidden className="absolute -top-2 left-[calc(18%+40px)] h-4 border-l-4 border-dotted border-ink/30" /> : null}
+                    {unlocked ? (
+                      <Link href={`/learn/lesson/?id=${l.id}`} className="block rounded-3xl transition hover:bg-white/40" data-testid={`stage-${i + 1}`}>
+                        {stop}
+                      </Link>
+                    ) : (
+                      <div data-testid={`stage-${i + 1}`}>{stop}</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+            <Chest uid={uid} id={`${zone.name}-${start}`} open={cleared} zone={zone.name} />
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The treasure chest at the end of a zone. It bursts open (once) when every stop is done. */
+function Chest({ uid, id, open, zone }: { uid: string; id: string; open: boolean; zone: string }) {
+  const key = `funpath-chest-${uid}-${id}`;
+  const [fresh, setFresh] = useState(false);
+  const [seen, setSeen] = useState(true);
+  useEffect(() => {
+    setSeen(!!localStorage.getItem(key));
+  }, [key]);
+  const burst = () => {
+    if (!open) return;
+    play('chest');
+    setFresh(true);
+    localStorage.setItem(key, '1');
+    setSeen(true);
+  };
+  return (
+    <div className="mt-2 flex items-center justify-end gap-3">
+      {fresh ? (
+        <span className="animate-pop rounded-full bg-white px-3 py-1 text-sm font-bold" data-testid="chest-message">
+          💰 Treasure! You cleared the {zone}. Check your pet for new things to wear!
+        </span>
+      ) : open && !seen ? (
+        <span className="text-sm font-bold">Tap to open! 👉</span>
+      ) : null}
+      <button
+        onClick={burst}
+        disabled={!open}
+        className={`grid h-16 w-16 place-items-center rounded-2xl border-2 text-4xl ${open ? `border-ink bg-sun ${seen ? '' : 'animate-wiggle'}` : 'border-dashed border-ink/30 bg-white/60 grayscale'}`}
+        aria-label={open ? 'Treasure chest: open' : 'Treasure chest: finish every stop to open'}
+        data-testid="chest"
+      >
+        {open && (seen || fresh) ? '💰' : '🎁'}
+      </button>
+    </div>
   );
 }

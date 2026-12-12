@@ -1,6 +1,7 @@
 'use client';
 
-import { BADGES, CATALOG_LESSONS, GAMES, levelFor } from '@funpath/shared';
+import { BADGES, CATALOG_LESSONS, certificateProgress, certificatesFor, GAMES, levelFor, STICKERS } from '@funpath/shared';
+import Link from 'next/link';
 import { LearnerShell } from '@/components/shell';
 import { Card, ProgressBar, SectionTitle } from '@/components/ui';
 import { useLearner } from '@/lib/learner';
@@ -57,6 +58,58 @@ export default function BadgesPage() {
                 <div className={`text-6xl ${has ? 'animate-pop' : 'opacity-30 grayscale'}`}>{b.emoji}</div>
                 <div className="mt-2 font-display text-xl font-bold">{b.name}</div>
                 <div className="text-sm text-muted">{has ? 'Unlocked!' : b.hint}</div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Certificates: every lesson of a subject in a class level */}
+        <h2 className="mt-10 text-2xl font-extrabold" id="certificates">
+          📜 Certificates
+        </h2>
+        <p className="text-sm text-muted">Finish every lesson of a subject in your class to earn one you can print.</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2" data-testid="certificates">
+          {certificatesFor(p?.lessonsDone ?? []).map((c) => (
+            <Link key={c.id} href={`/certificate/?id=${c.id}`} className="btn-pop flex items-center gap-3 rounded-2xl border-2 border-ink bg-sun-soft p-4">
+              <span className="text-4xl">🏆</span>
+              <span className="flex-1">
+                <span className="block font-display text-lg font-bold">
+                  {c.level} · {c.subject === 'All subjects' ? 'Every lesson!' : c.subject}
+                </span>
+                <span className="text-sm text-muted">All {c.lessons} lessons · tap to print</span>
+              </span>
+            </Link>
+          ))}
+          {me?.level
+            ? certificateProgress(me.level, p?.lessonsDone ?? [])
+                .filter((c) => c.done < c.total)
+                .map((c) => (
+                  <div key={c.subject} className="rounded-2xl border-2 border-dashed border-ink/25 bg-white/60 p-4">
+                    <div className="font-bold">
+                      📜 {me.level} · {c.subject === 'All subjects' ? 'Every lesson' : c.subject}
+                    </div>
+                    <div className="mb-1 text-sm text-muted">
+                      {c.done} of {c.total} lessons
+                    </div>
+                    <ProgressBar value={c.done} max={c.total} tone="sun" />
+                  </div>
+                ))
+            : null}
+        </div>
+
+        {/* Sticker book: filled by the daily challenge's prize wheel */}
+        <h2 className="mt-10 text-2xl font-extrabold" id="stickers">
+          📒 Sticker book
+        </h2>
+        <p className="text-sm text-muted">
+          {p?.stickers?.length ?? 0} of {STICKERS.length} · win stickers on the <Link href="/learn/daily/" className="font-bold underline">daily challenge</Link> prize wheel.
+        </p>
+        <div className="mt-3 grid grid-cols-5 gap-2 rounded-[26px] border-2 border-ink bg-white p-4 sm:grid-cols-10" data-testid="sticker-book">
+          {STICKERS.map((s) => {
+            const has = p?.stickers?.includes(s);
+            return (
+              <div key={s} className={`grid aspect-square place-items-center rounded-xl text-3xl ${has ? 'animate-pop bg-sun-soft' : 'border-2 border-dashed border-ink/15 bg-paper'}`}>
+                {has ? s : <span className="text-base text-ink/20">?</span>}
               </div>
             );
           })}

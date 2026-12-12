@@ -20,6 +20,7 @@ import {
 } from '@funpath/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui';
+import { play } from '@/lib/fun';
 
 export type GameSession = { sessionId: string; seed: string; level: number };
 
@@ -94,6 +95,7 @@ export function PizzaFractions({ s, onFinish }: { s: GameSession; onFinish: (m: 
   const serve = () => {
     if (done.current) return;
     const ok = on.size * o.den === o.num * o.slices;
+    play(ok ? 'right' : 'wrong');
     moves.current.push({ i, served: on.size, t: now() });
     setFlash(ok ? 'ok' : 'bad');
     if (ok) setServed((x) => x + 1);
@@ -192,6 +194,7 @@ export function WordBuilder({ s, onFinish }: { s: GameSession; onFinish: (m: Wor
   const check = (word: string) => {
     if (done.current) return;
     const ok = word === r.word;
+    play(ok ? 'right' : 'wrong');
     moves.current.push({ i, built: word, t: Math.max(now(), (moves.current.at(-1)?.t ?? 0) + word.length * 220) });
     setFlash(ok ? 'ok' : 'bad');
     if (ok) {

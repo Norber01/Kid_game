@@ -7,6 +7,8 @@
 import type { LessonBlock } from '@funpath/shared';
 import { createRng, shuffle } from '@funpath/sim';
 import { useMemo, useState } from 'react';
+import { play } from '@/lib/fun';
+import { SpeakButton } from './fun';
 import { Button, inputCls } from './ui';
 
 type Block<T extends LessonBlock['type']> = Extract<LessonBlock, { type: T }>;
@@ -23,7 +25,10 @@ function Frame({ kind, emoji, prompt, done, children }: { kind: string; emoji: s
       <div className="flex items-center gap-2 text-xs font-extrabold tracking-wider text-muted uppercase">
         <span className="text-lg">{emoji}</span> {kind} {done ? <span className="ml-auto text-leaf">✓ Nice work!</span> : null}
       </div>
-      <div className="mt-1 font-display text-xl font-bold">{prompt}</div>
+      <div className="mt-1 flex items-start gap-2">
+        <div className="flex-1 font-display text-xl font-bold">{prompt}</div>
+        <SpeakButton text={prompt} />
+      </div>
       <div className="mt-4">{children}</div>
     </div>
   );
@@ -41,7 +46,10 @@ export function CheckActivity({ block, value, onChange }: { block: Block<'check'
             <button
               key={o}
               disabled={answered}
-              onClick={() => onChange(o)}
+              onClick={() => {
+                play(o === block.answer ? 'right' : 'wrong');
+                onChange(o);
+              }}
               className={`rounded-2xl border-2 px-4 py-3 text-left font-bold transition ${
                 right ? 'border-leaf bg-leaf text-white' : chosen ? 'animate-shake border-tomato bg-tomato-soft' : 'border-ink/20 bg-paper hover:border-ink'
               }`}
@@ -69,8 +77,10 @@ export function MatchActivity({ block, onDone }: { block: Block<'match'>; onDone
       const m = new Set(matched).add(left);
       setMatched(m);
       setLeft(null);
+      play(m.size === block.pairs.length ? 'cheer' : 'right');
       if (m.size === block.pairs.length) onDone();
     } else {
+      play('wrong');
       setWrong(r);
       setTimeout(() => setWrong(null), 400);
     }
@@ -127,6 +137,7 @@ export function OrderActivity({ block, onDone }: { block: Block<'order'>; onDone
   const check = () => {
     const ok = items.every((x, i) => x === block.items[i]);
     setChecked(ok);
+    play(ok ? 'cheer' : 'wrong');
     if (ok) onDone();
     else setMisses((m) => m + 1);
   };
@@ -184,8 +195,10 @@ export function SortActivity({ block, onDone }: { block: Block<'sort'>; onDone: 
       const next = { ...placed, [it.text]: bin };
       setPlaced(next);
       setSel(null);
+      play(Object.keys(next).length === items.length ? 'cheer' : 'right');
       if (Object.keys(next).length === items.length) onDone();
     } else {
+      play('wrong');
       setWrong(bin);
       setTimeout(() => setWrong(null), 400);
     }
@@ -236,6 +249,7 @@ export function FillActivity({ block, onDone }: { block: Block<'fill'>; onDone: 
   const check = () => {
     const ok = [block.answer, ...(block.accept ?? [])].map(norm).includes(norm(v));
     setState(ok ? 'right' : 'wrong');
+    play(ok ? 'right' : 'wrong');
     if (ok) onDone();
     else {
       setShowHint(true);

@@ -8,6 +8,8 @@
 import { lessonGameQuestions, lessonGameStars, type Lesson } from '@funpath/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from './ui';
+import { play } from '@/lib/fun';
+import { SpeakButton } from './fun';
 
 const SECONDS = 15;
 const LIVES = 3;
@@ -43,6 +45,7 @@ export function LessonGame({ lesson, round, onFinish }: { lesson: Lesson; round:
   const answer = (opt: string | null) => {
     if (picked !== null || !q) return;
     const ok = opt === q.answer;
+    play(ok ? 'right' : 'wrong');
     setPicked(opt ?? '⏰');
     let livesNow = lives;
     let c = correct;
@@ -122,6 +125,7 @@ export function LessonGame({ lesson, round, onFinish }: { lesson: Lesson; round:
         </div>
         <div key={i} className="animate-pop mt-5 min-h-16 text-center font-display text-2xl font-bold md:text-3xl">
           {q!.prompt}
+          <SpeakButton text={`${q!.prompt} ... ${q!.options.join('? ... ')}?`} className="mx-auto mt-2" />
         </div>
         <div className="relative mt-5 grid gap-3 sm:grid-cols-2">
           {q!.options.map((o, k) => {

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useConnection } from '@/lib/offline';
+import { FunSwitches, LevelUp } from './fun';
 import { useDoc, useSession } from '@/lib/session';
 import { Logo, Pill } from './ui';
 
@@ -21,6 +22,7 @@ export interface NavItem {
 /** The nine learner sections. Empty ones say "Coming soon", never a dead button. */
 export const LEARNER_NAV: NavItem[] = [
   { href: '/learn/', label: 'Lessons', emoji: '📚' },
+  { href: '/learn/pet/', label: 'My pet', short: 'Pet', emoji: '🐾' },
   { href: '/learn/assigned/', label: 'Assigned', emoji: '📌' },
   { href: '/learn/lessons/', label: 'All lessons', short: 'Library', emoji: '📖' },
   { href: '/learn/quizzes/', label: 'Quiz Arena', emoji: '🎯' },
@@ -131,8 +133,8 @@ export function Shell({ allow, nav, children }: { allow: Role[]; nav: NavItem[];
   const items = paid === false ? nav.filter((n) => n.href === BILLING) : org?.kind === 'family' && isAdmin ? familyNav(org) : nav;
 
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[250px_1fr]">
-      <aside className="sticky top-0 hidden h-screen flex-col border-r-2 border-ink/10 bg-white/60 p-4 md:flex">
+    <div className="min-h-screen md:grid md:grid-cols-[250px_1fr] print:block">
+      <aside className="sticky top-0 hidden h-screen flex-col print:!hidden border-r-2 border-ink/10 bg-white/60 p-4 md:flex">
         <Link href={homeFor(user.claims.role)}>
           <Logo />
         </Link>
@@ -170,6 +172,7 @@ export function Shell({ allow, nav, children }: { allow: Role[]; nav: NavItem[];
               Level {lvl.level} · {progress!.xp} XP
             </div>
           ) : null}
+          {isLearner ? <FunSwitches /> : null}
           <button className="mt-2 text-xs font-bold text-muted underline" onClick={signOut}>
             Sign out
           </button>
@@ -182,7 +185,7 @@ export function Shell({ allow, nav, children }: { allow: Role[]; nav: NavItem[];
       </aside>
 
       {/* Mobile top bar + bottom nav: built for low-end Android phones. */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b-2 border-ink/10 bg-paper/95 px-4 py-2 backdrop-blur md:hidden">
+      <header className="sticky top-0 z-30 flex items-center print:hidden justify-between border-b-2 border-ink/10 bg-paper/95 px-4 py-2 backdrop-blur md:hidden">
         <Logo height={28} />
         <div className="flex items-center gap-2">
           {lvl ? <Pill tone="sun">⭐ {progress!.xp} XP</Pill> : null}
@@ -214,6 +217,7 @@ export function Shell({ allow, nav, children }: { allow: Role[]; nav: NavItem[];
                   Level {lvl.level} · {progress!.xp} XP
                 </div>
               ) : null}
+              {isLearner ? <FunSwitches /> : null}
               <button className="btn-pop mt-3 w-full rounded-xl border-2 border-ink bg-tomato px-3 py-2 font-display font-bold text-white" onClick={signOut}>
                 🚪 Sign out
               </button>
@@ -221,11 +225,12 @@ export function Shell({ allow, nav, children }: { allow: Role[]; nav: NavItem[];
           </>
         ) : null}
       </header>
-      <main className="px-4 pt-4 pb-28 md:px-10 md:pt-8 md:pb-12">
+      <main className="px-4 pt-4 pb-28 md:px-10 md:pt-8 md:pb-12 print:p-0">
         <OfflineBar />
+        {isLearner && progress ? <LevelUp uid={user.uid} xp={progress.xp} pet={progress.pet} /> : null}
         {children}
       </main>
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t-2 border-ink/10 bg-white md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto print:hidden border-t-2 border-ink/10 bg-white md:hidden">
         {items.map((n) => {
           const active = n.href === path;
           return (

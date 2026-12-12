@@ -5,6 +5,7 @@ import { refreshRollup } from './analytics';
 import { advanceRound, auditVentures, createBizChallenge, submitDecision } from './business';
 import { archiveClass, assignTeacher, createAssignment, createClass, enrolLearner, joinClass, postAnnouncement } from './classes';
 import { completeLesson, saveQuiz, startGame, startQuiz, submitGame, submitQuiz } from './learning';
+import { setPet, setTeamGoal, submitDaily } from './fun';
 import { hideItem, react, reportItem, reviewProject, saveProject, submitProject } from './studio';
 import type { Ctx } from './store';
 
@@ -68,6 +69,9 @@ export const handlers = {
   reportItem: paid(reportItem),
   hideItem: paid(hideItem),
   refreshRollup: paid(refreshRollup),
+  setPet: paid(setPet),
+  submitDaily: paid(submitDaily),
+  setTeamGoal: paid(setTeamGoal),
 } satisfies Record<string, Handler>;
 
 export type Handlers = typeof handlers;

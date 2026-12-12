@@ -41,6 +41,12 @@ export function useLearner(): LearnerData | undefined {
       // Families: the class the parent picked. Schools: the class the teacher put them in.
       const schoolClass = classes.find((k) => k.id !== org?.homeClassId);
       const level = org?.kind === 'family' ? profile?.level || undefined : schoolClass?.data.level ?? (profile?.level || undefined);
+      try {
+        // Remembered so read-aloud knows a young class on pages that do not load the learner.
+        localStorage.setItem('funpath-class-level', level ?? '');
+      } catch {
+        /* private mode */
+      }
       return { uid: user.uid, orgId, member, progress, classes, assignments, level };
     },
     [user?.uid, orgId],

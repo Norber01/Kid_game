@@ -26,6 +26,14 @@ export default function GameZone() {
     <LearnerShell>
       <div className="mx-auto max-w-6xl">
         <SectionTitle emoji="🎮" title="Game Zone" />
+        <Link href="/learn/duel/" className="btn-pop mb-5 flex items-center gap-4 rounded-[28px] border-2 border-ink bg-ink p-5 text-white" data-testid="duel-card">
+          <span className="text-5xl">🤜🏾⚡🤛🏽</span>
+          <span className="flex-1">
+            <span className="block font-display text-2xl font-extrabold">Duel: 2 players, 1 phone</span>
+            <span className="block text-white/80">Race a friend or your brother or sister. Quick maths or your own lessons. Works offline.</span>
+          </span>
+          <span className="hidden rounded-full bg-sun px-4 py-2 font-display font-bold text-ink sm:block">Play →</span>
+        </Link>
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {GAMES.map((g) => (
             <Link

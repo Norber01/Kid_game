@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { CheckActivity, FillActivity, Flashcards, MatchActivity, OrderActivity, SortActivity } from '@/components/activities';
+import { AutoReadProvider, SpeakButton } from '@/components/fun';
 import { LessonGame } from '@/components/lesson-game';
 import { LearnerShell } from '@/components/shell';
 import { Button, Confetti, ErrorNote, LinkButton, Pill, ProgressBar } from '@/components/ui';
@@ -20,7 +21,9 @@ import { useParam, useSession } from '@/lib/session';
 export default function LessonPage() {
   return (
     <LearnerShell>
-      <LessonRoute />
+      <AutoReadProvider>
+        <LessonRoute />
+      </AutoReadProvider>
     </LearnerShell>
   );
 }
@@ -50,9 +53,20 @@ function LessonRoute() {
 
 type Stage = { kind: 'intro' } | { kind: 'step'; n: number } | { kind: 'game' } | { kind: 'done' };
 
+/** All the words on a read screen, for the voice. */
+const readText = (blocks: ReadBlock[]) =>
+  blocks
+    .map((b) => (b.type === 'heading' || b.type === 'text' || b.type === 'tip' ? b.text : b.type === 'image' ? b.alt : ''))
+    .filter(Boolean)
+    .map((t) => (/[.!?…:]$/.test(t.trim()) ? t.trim() : `${t.trim()}.`))
+    .join(' ');
+
 function ReadScreen({ blocks }: { blocks: ReadBlock[] }) {
   return (
     <div className="space-y-5">
+      <div className="flex justify-end">
+        <SpeakButton text={readText(blocks)} />
+      </div>
       {blocks.map((b, i) => {
         const delay = { animationDelay: `${i * 120}ms` };
         switch (b.type) {
@@ -203,7 +217,15 @@ function Lesson({ id, onNext }: { id: string | null; onNext: (id: string) => voi
             <Pill>{lesson.level}</Pill>
             <Pill tone="sun">⏱ {lesson.minutes} min</Pill>
           </div>
-          <h1 className="mt-3 text-4xl font-extrabold md:text-5xl">{lesson.title}</h1>
+          {lesson.story ? (
+            <div className="mt-3 inline-block rounded-full border-2 border-ink bg-plum-soft px-3 py-1 text-sm font-bold" data-testid="story-tag">
+              📖 A story about {lesson.story}
+            </div>
+          ) : null}
+          <h1 className="mt-3 flex items-center justify-center gap-3 text-4xl font-extrabold md:text-5xl">
+            {lesson.title}
+            <SpeakButton text={lesson.title} />
+          </h1>
           <p className="mt-2 text-muted">
             {steps.length} steps, then a game: Lesson Blast 🚀
           </p>

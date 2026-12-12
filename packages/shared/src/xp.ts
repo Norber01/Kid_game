@@ -3,7 +3,7 @@
  * Business World coins. Daily caps per activity stop farming.
  */
 
-export type XpSource = 'lesson' | 'quiz' | 'game' | 'business' | 'project' | 'streak';
+export type XpSource = 'lesson' | 'quiz' | 'game' | 'business' | 'project' | 'streak' | 'daily';
 
 export const DAILY_XP_CAP: Record<XpSource, number> = {
   lesson: 100,
@@ -12,6 +12,8 @@ export const DAILY_XP_CAP: Record<XpSource, number> = {
   business: 80,
   project: 60,
   streak: 20,
+  // the daily challenge: 4 per right answer plus the prize wheel
+  daily: 40,
 };
 
 export function xpForLesson(checksCorrect: number, checksTotal: number): number {

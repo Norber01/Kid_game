@@ -26,6 +26,7 @@ import { LearnerShell } from '@/components/shell';
 import { Button, Confetti, ErrorNote, LinkButton } from '@/components/ui';
 import { useLearner } from '@/lib/learner';
 import { useParam, useSession } from '@/lib/session';
+import { play } from '@/lib/fun';
 
 const SECONDS: Record<string, number> = {
   'word-hunter': GAME_SECONDS * 2,
@@ -223,6 +224,7 @@ function MathRace({ s, onFinish }: { s: Session; onFinish: (m: MathMove[]) => vo
     if (t - last < 400) return; // stay human-paced
     moves.current.push({ i, value: Number(value), t });
     const ok = Number(value) === p.answer;
+    play(ok ? 'right' : 'wrong');
     if (ok) setCorrect((c) => c + 1);
     setFlash(ok ? 'ok' : 'bad');
     setTimeout(() => setFlash(null), 250);

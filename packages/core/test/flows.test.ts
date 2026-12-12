@@ -349,3 +349,63 @@ describe('M7: projects reach the gallery only after approval', () => {
     await expectCode(t.call(t.learners[1]!, 'react', { orgId: t.orgId, itemId: items[0]!.id, emoji: '🤩' }), 'already-exists');
   });
 });
+
+describe('Fun layer: pets, the daily challenge and the class team goal', () => {
+  it('lets a learner name a pet but only dress it in things they have unlocked', async () => {
+    const t = await setupOrg();
+    const kofi = t.learners[0]!;
+    const r = await t.call(kofi, 'setPet', { orgId: t.orgId, pet: { kind: 'goat', name: 'Bobo', wear: [] } });
+    expect(r.pet).toEqual({ kind: 'goat', name: 'Bobo', wear: [] });
+    // A crown needs 1000 XP.
+    await expectCode(t.call(kofi, 'setPet', { orgId: t.orgId, pet: { kind: 'goat', name: 'Bobo', wear: ['crown'] } }), 'invalid-argument');
+    // Finishing a lesson unlocks the cap.
+    await t.call(kofi, 'completeLesson', { orgId: t.orgId, lessonId: 'fractions-market', checkAnswers: {} });
+    await t.call(kofi, 'setPet', { orgId: t.orgId, pet: { kind: 'goat', name: 'Bobo', wear: ['cap'] } });
+    const p = await t.store.get<{ pet: unknown }>(`orgs/${t.orgId}/progress/${kofi}`);
+    expect(p?.pet).toEqual({ kind: 'goat', name: 'Bobo', wear: ['cap'] });
+    // Teachers have no pet.
+    await expectCode(t.call(t.teacher, 'setPet', { orgId: t.orgId, pet: { kind: 'goat', name: 'X', wear: [] } }), 'permission-denied');
+  });
+
+  it('grades the daily challenge on the server, spins the wheel once a day', async () => {
+    const t = await setupOrg();
+    const ama = t.learners[1]!;
+    const { dailyQuestions, dailyXp } = await import('@funpath/shared');
+    const { dayKey } = await import('../src');
+    const qs = dailyQuestions('JHS1', dayKey(t.now()));
+    expect(qs).toHaveLength(5);
+    const answers = qs.map((q, i) => (i < 4 ? q.answer : 'wrong'));
+    const r = await t.call(ama, 'submitDaily', { orgId: t.orgId, level: 'JHS1', answers });
+    expect(r.correct).toBe(4);
+    expect(r.right).toEqual([true, true, true, true, false]);
+    expect(r.xp).toBe(dailyXp(4) + r.wheel.xp);
+    await expectCode(t.call(ama, 'submitDaily', { orgId: t.orgId, level: 'JHS1', answers }), 'failed-precondition');
+    const p = await t.store.get<{ daily: { count: number }; stickers?: string[]; streak: { days: number } }>(`orgs/${t.orgId}/progress/${ama}`);
+    expect(p?.daily.count).toBe(1);
+    expect(p?.streak.days).toBe(1);
+    if (r.wheel.sticker) expect(p?.stickers).toEqual([r.wheel.sticker]);
+    // Tomorrow there is a new one, and the streak grows.
+    t.tick(86_400_000);
+    const qs2 = dailyQuestions('JHS1', dayKey(t.now()));
+    const r2 = await t.call(ama, 'submitDaily', { orgId: t.orgId, level: 'JHS1', answers: qs2.map((q) => q.answer) });
+    expect(r2.correct).toBe(5);
+    expect(r2.streak).toBe(2);
+  });
+
+  it('adds every learner’s XP to the class team goal, which only staff can change', async () => {
+    const t = await setupOrg();
+    await expectCode(t.call(t.learners[0]!, 'setTeamGoal', { orgId: t.orgId, classId: t.cls.classId, goal: 100, reward: 'Party' }), 'permission-denied');
+    await t.call(t.teacher, 'setTeamGoal', { orgId: t.orgId, classId: t.cls.classId, goal: 50, reward: 'Football on Friday' });
+    for (const uid of t.learners) await t.call(uid, 'completeLesson', { orgId: t.orgId, lessonId: 'fractions-market', checkAnswers: {} });
+    const mid = await t.store.get<{ team: { xp: number; reachedAt?: number } }>(`orgs/${t.orgId}/classes/${t.cls.classId}`);
+    expect(mid?.team.xp).toBe(45);
+    expect(mid?.team.reachedAt).toBeUndefined();
+    const { dailyQuestions } = await import('@funpath/shared');
+    const { dayKey } = await import('../src');
+    await t.call(t.learners[0]!, 'submitDaily', { orgId: t.orgId, level: 'JHS1', answers: dailyQuestions('JHS1', dayKey(t.now())).map((q) => q.answer) });
+    const cls = await t.store.get<{ team: { xp: number; goal: number; reward: string; reachedAt?: number } }>(`orgs/${t.orgId}/classes/${t.cls.classId}`);
+    expect(cls?.team.xp).toBeGreaterThanOrEqual(50);
+    expect(cls?.team.reward).toBe('Football on Friday');
+    expect(cls?.team.reachedAt).toBeDefined();
+  });
+});
