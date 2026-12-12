@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { play } from '@/lib/fun';
 
 type Tone = 'sun' | 'leaf' | 'tomato' | 'sky' | 'plum' | 'ink' | 'white';
 
@@ -160,6 +161,9 @@ export function Confetti({ show }: { show: boolean }) {
   const [pieces] = useState(() =>
     Array.from({ length: 60 }, (_, i) => ({ left: Math.random() * 100, delay: Math.random() * 0.8, dur: 2 + Math.random() * 1.5, color: CONFETTI[i % CONFETTI.length], size: 6 + Math.random() * 8 })),
   );
+  useEffect(() => {
+    if (show) play('cheer');
+  }, [show]);
   if (!show) return null;
   return (
     <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden" aria-hidden>

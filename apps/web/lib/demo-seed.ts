@@ -3,7 +3,7 @@
  * app would: an org with two branches, staff, classes, learners, and a few
  * days of activity, so every dashboard has something to show.
  */
-import { handlers, testGateway, type Ctx, type HandlerName, type MemoryAuth, type MemoryStore } from '@funpath/core';
+import { handlers, testGateway, type ClassDoc, type Ctx, type HandlerName, type MemoryAuth, type MemoryStore } from '@funpath/core';
 import { CATALOG_LESSONS, CATALOG_QUIZZES, mathRaceProblems, typingWords } from '@funpath/shared';
 import { createRng, roundView, type Decision } from '@funpath/sim';
 import type { Persona } from './backend';
@@ -124,6 +124,18 @@ export async function seedDemoWorld(store: MemoryStore, auth: MemoryAuth) {
       tick(600_000);
     }
     tick(day - 3 * 3600_000 * 3);
+  }
+
+  // --- Team goals: the class is part-way to a reward ---
+  for (const [c, teacher, goal, reward] of [
+    [bluebirds.classId, adjoa, 1500, 'Football match on Friday ⚽'],
+    [eagles.classId, darko, 1200, 'A class party 🎉'],
+  ] as const) {
+    const cls = (await store.get<ClassDoc>(`orgs/${orgId}/classes/${c}`))!;
+    const earned = cls.team?.xp ?? 0;
+    await call(teacher, 'setTeamGoal', { orgId, classId: c, goal, reward });
+    // Keep what the class has already earned this term.
+    await store.set(`orgs/${orgId}/classes/${c}`, { team: { ...(await store.get<ClassDoc>(`orgs/${orgId}/classes/${c}`))!.team!, xp: Math.min(earned, goal - 100) } }, { merge: true });
   }
 
   // --- Business World: three weeks already played ---

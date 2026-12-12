@@ -7,13 +7,16 @@ import { LearnerShell } from '@/components/shell';
 import { Button, Card, Confetti, ErrorNote, inputCls, LinkButton, Pill, ProgressBar, Ring } from '@/components/ui';
 import { useLearner } from '@/lib/learner';
 import { useDoc, useParam, useSession } from '@/lib/session';
+import { AutoReadProvider, SpeakButton } from '@/components/fun';
 
 type Answer = string | number | string[];
 
 export default function QuizPage() {
   return (
     <LearnerShell>
-      <Player />
+      <AutoReadProvider>
+        <Player />
+      </AutoReadProvider>
     </LearnerShell>
   );
 }
@@ -191,7 +194,10 @@ function Player() {
             {q.points} {q.points === 1 ? 'point' : 'points'}
           </Pill>
         </div>
-        <h2 className="mt-4 text-2xl leading-snug font-extrabold md:text-3xl">{q.prompt}</h2>
+        <h2 className="mt-4 flex items-start gap-3 text-2xl leading-snug font-extrabold md:text-3xl">
+          <span className="flex-1">{q.prompt}</span>
+          <SpeakButton text={[q.prompt, ...(q.options ?? [])].join('? ... ')} />
+        </h2>
         {q.type === 'multi' ? <p className="mt-1 text-sm font-bold text-muted">Choose all that apply.</p> : null}
 
         <div className="mt-6">

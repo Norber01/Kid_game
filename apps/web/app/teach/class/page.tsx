@@ -14,7 +14,7 @@ import type {
   ProjectDoc,
   VentureDoc,
 } from '@funpath/core';
-import { CATALOG_LESSONS, CATALOG_QUIZZES, GAMES, levelFor, type Quiz } from '@funpath/shared';
+import { CATALOG_LESSONS, CATALOG_QUIZZES, certificatesFor, DEFAULT_TEAM_GOAL, DEFAULT_TEAM_REWARD, GAMES, levelFor, type Quiz } from '@funpath/shared';
 import { MEASURE_LABELS, netWorth, roundView } from '@funpath/sim';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
@@ -102,6 +102,7 @@ function ClassView() {
           👀 View only. The class teacher adds students, sets work and posts news.
         </p>
       ) : null}
+      <TeamGoalCard c={ctx} />
       {tab === 'roster' ? <Roster c={ctx} /> : null}
       {tab === 'work' ? <Assignments c={ctx} /> : null}
       {tab === 'results' ? <Results c={ctx} /> : null}
@@ -158,6 +159,7 @@ function Roster({ c }: { c: Ctx }) {
               <th className="px-4 py-3">Lessons</th>
               <th className="px-4 py-3">Streak</th>
               <th className="px-4 py-3">Badges</th>
+              <th className="px-4 py-3">Certificates</th>
               <th className="px-4 py-3">Joined</th>
               <th className="px-4 py-3">Signs in as</th>
             </tr>
@@ -184,6 +186,14 @@ function Roster({ c }: { c: Ctx }) {
                   <td className="px-4 py-3 tabular-nums">{p?.lessonsDone.length ?? 0}</td>
                   <td className="px-4 py-3">{p?.streak.days ? `🔥 ${p.streak.days}` : '—'}</td>
                   <td className="px-4 py-3">{p?.badges.length ? p.badges.length : '—'}</td>
+                  <td className="px-4 py-3">
+                    {certificatesFor(p?.lessonsDone ?? []).map((cert) => (
+                      <Link key={cert.id} href={`/certificate/?id=${cert.id}&learner=${e.id}`} className="mr-1 inline-block rounded-full bg-sun-soft px-2 py-0.5 text-xs font-bold hover:bg-sun" title="Open to print">
+                        🏆 {cert.level} {cert.subject === 'All subjects' ? 'all' : cert.subject}
+                      </Link>
+                    ))}
+                    {certificatesFor(p?.lessonsDone ?? []).length ? null : '—'}
+                  </td>
                   <td className="px-4 py-3 text-muted">{e.data.via === 'code' ? '🔑 code' : '👩🏾‍🏫 added'}</td>
                   <td className="px-4 py-3 font-mono text-xs">{m?.username ?? '—'}</td>
                 </tr>
@@ -192,6 +202,63 @@ function Roster({ c }: { c: Ctx }) {
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+/* --------------------------------------------------------------- team goal */
+
+/** The whole class fills one XP bar together; the teacher picks the goal and the reward. */
+function TeamGoalCard({ c }: { c: Ctx }) {
+  const { backend } = useSession();
+  const team = c.cls.team;
+  const [editing, setEditing] = useState(false);
+  const [goal, setGoal] = useState(String(team?.goal ?? DEFAULT_TEAM_GOAL));
+  const [reward, setReward] = useState(team?.reward ?? DEFAULT_TEAM_REWARD);
+  const [error, setError] = useState<string | null>(null);
+  const xp = team?.xp ?? 0;
+  const target = team?.goal ?? DEFAULT_TEAM_GOAL;
+  const save = async () => {
+    setError(null);
+    try {
+      await backend!.call('setTeamGoal', { orgId: c.orgId, classId: c.classId, goal: Number(goal), reward });
+      setEditing(false);
+      c.toast('New team goal set. The count starts again from 0.');
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  return (
+    <div className="mb-6 rounded-[22px] border-2 border-ink bg-leaf-soft p-4" data-testid="team-goal">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-3xl">{team?.reachedAt ? '🎉' : '🤝'}</span>
+        <div className="min-w-0 flex-1">
+          <div className="font-display text-lg font-bold">
+            Team goal: {Math.min(xp, target)} / {target} XP · {team?.reward ?? DEFAULT_TEAM_REWARD}
+          </div>
+          <div className="text-sm text-muted">
+            {team?.reachedAt ? 'Reached! Time for the reward. Set a new goal when you are ready.' : 'Every learner’s XP fills this bar together. No ranking, no one left behind.'}
+          </div>
+        </div>
+        {c.viewOnly ? null : (
+          <Button tone="white" size="sm" onClick={() => setEditing(!editing)}>
+            {editing ? 'Close' : team?.reachedAt ? '🎯 New goal' : '✏️ Change goal'}
+          </Button>
+        )}
+      </div>
+      <div className="mt-3">
+        <ProgressBar value={xp} max={target} tone="leaf" />
+      </div>
+      {editing ? (
+        <div className="mt-3 grid gap-2 sm:grid-cols-[140px_1fr_auto]">
+          <input className={inputCls} type="number" min={50} step={50} value={goal} onChange={(e) => setGoal(e.target.value)} aria-label="Goal in XP" />
+          <input className={inputCls} maxLength={80} value={reward} onChange={(e) => setReward(e.target.value)} aria-label="Reward" placeholder="e.g. Football on Friday ⚽" />
+          <Button onClick={save}>Start goal</Button>
+          <div className="sm:col-span-3">
+            <ErrorNote error={error} />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

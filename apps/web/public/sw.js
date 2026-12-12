@@ -2,7 +2,7 @@
    phone so lessons, Lesson Blast and the library work with no connection.
    Graded work (quizzes, Game Zone, Business World) still needs the server;
    finished lessons wait on the phone and are sent when the connection is back. */
-const VERSION = 'funpath-v2';
+const VERSION = 'funpath-v3';
 
 // Every page a learner can open, plus sign-in. Query strings (?id=…) are
 // ignored when reading the cache, so one copy of /learn/lesson/ serves every lesson.
@@ -22,6 +22,10 @@ const PAGES = [
   '/learn/gallery/',
   '/learn/studio/',
   '/learn/business/',
+  '/learn/pet/',
+  '/learn/daily/',
+  '/learn/duel/',
+  '/certificate/',
 ];
 const FILES = ['/manifest.webmanifest', '/icon-192.png', '/brand/funpath-logo.png'];
 

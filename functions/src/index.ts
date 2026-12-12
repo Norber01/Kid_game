@@ -210,6 +210,9 @@ export const react = callable('react');
 export const reportItem = callable('reportItem');
 export const hideItem = callable('hideItem');
 export const refreshRollup = callable('refreshRollup');
+export const setPet = callable('setPet');
+export const submitDaily = callable('submitDaily');
+export const setTeamGoal = callable('setTeamGoal');
 
 /** Nightly analytics rollups for every org (02:10 Accra time). */
 export const nightlyRollups = onSchedule({ schedule: '10 2 * * *', timeZone: 'Africa/Accra' }, async () => {

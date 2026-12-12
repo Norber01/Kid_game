@@ -204,3 +204,49 @@ describe('lessons in stages', () => {
     expect(lessonGameStars(1, 10)).toBe(1);
   });
 });
+
+describe('fun layer', () => {
+  it('grows the pet with XP and only lets it wear what is unlocked', async () => {
+    const { petStage, checkPet, funStats } = await import('../src');
+    expect(petStage(0).name).toBe('Baby');
+    expect(petStage(450).name).toBe('Big');
+    expect(petStage(5000).next).toBeNull();
+    const fresh = funStats({ xp: 0, lessonsDone: [], streak: { days: 0 }, badges: [] });
+    expect(checkPet({ kind: 'goat', name: 'Bobo', wear: [] }, fresh)).toBeNull();
+    expect(checkPet({ kind: 'goat', name: 'Bobo', wear: ['crown'] }, fresh)).toMatch(/locked/);
+    expect(checkPet({ kind: 'goat', name: '', wear: [] }, fresh)).toMatch(/name/);
+    const rich = funStats({ xp: 2000, lessonsDone: Array.from({ length: 12 }, (_, i) => `l${i}`), streak: { days: 9 }, badges: ['a', 'b', 'c'], daily: { count: 8 } });
+    expect(checkPet({ kind: 'chick', name: 'Ama', wear: ['crown', 'kente', 'shades'] }, rich)).toBeNull();
+    expect(checkPet({ kind: 'chick', name: 'Ama', wear: ['crown', 'cap'] }, rich)).toMatch(/One item per place/);
+  });
+
+  it('makes the same five daily questions for a class each day, and a fixed wheel stop', async () => {
+    const { dailyQuestions, spinWheel, STICKERS, GHANA_LEVELS } = await import('../src');
+    for (const lv of GHANA_LEVELS) {
+      const qs = dailyQuestions(lv, '2026-12-12');
+      expect(qs, lv).toHaveLength(5);
+      for (const q of qs) expect(q.options).toContain(q.answer);
+      expect(dailyQuestions(lv, '2026-12-12')).toEqual(qs);
+    }
+    expect(spinWheel('kofi', '2026-12-12', [])).toEqual(spinWheel('kofi', '2026-12-12', []));
+    const full = spinWheel('kofi', '2026-12-12', [...STICKERS]);
+    expect(full.sticker).toBeNull();
+    expect(full.xp).toBeGreaterThan(0);
+  });
+
+  it('gives a certificate only when every lesson of a subject at a level is done', async () => {
+    const { certificatesFor, CATALOG_LESSONS } = await import('../src');
+    const p1Maths = CATALOG_LESSONS.filter((l) => l.level === 'P1' && l.subject === 'Maths').map((l) => l.id);
+    expect(p1Maths.length).toBeGreaterThanOrEqual(2);
+    expect(certificatesFor(p1Maths.slice(1))).toEqual([]);
+    expect(certificatesFor(p1Maths)).toEqual([{ id: 'p1-maths', level: 'P1', subject: 'Maths', lessons: p1Maths.length }]);
+    const jhs1 = CATALOG_LESSONS.filter((l) => l.level === 'JHS1').map((l) => l.id);
+    expect(certificatesFor(jhs1).map((c) => c.id).sort()).toEqual(['jhs1-all', 'jhs1-business']);
+  });
+
+  it('tells a story in at least eight classes', async () => {
+    const { CATALOG_LESSONS } = await import('../src');
+    const stories = CATALOG_LESSONS.filter((l) => l.story);
+    expect(new Set(stories.map((l) => l.level)).size).toBeGreaterThanOrEqual(8);
+  });
+});

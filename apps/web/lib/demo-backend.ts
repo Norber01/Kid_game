@@ -17,7 +17,7 @@ import { createRng } from '@funpath/sim';
 import { BackendError, type Backend, type Persona, type SessionUser } from './backend';
 import { DEMO_STAFF_EMAIL, seedDemoWorld } from './demo-seed';
 
-const KEY = 'funpath-demo-v7';
+const KEY = 'funpath-demo-v8';
 
 interface Saved {
   docs: Record<string, unknown>;

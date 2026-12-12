@@ -47,7 +47,7 @@ function Library() {
     return CATALOG_LESSONS.filter(
       (l) =>
         (shown === 'All' || l.level === shown) &&
-        (subject === 'All' || l.subject === subject) &&
+        (subject === 'All' || l.subject === subject || (subject === 'Stories' && !!l.story)) &&
         (!words || `${l.title} ${l.subject} ${l.level}`.toLowerCase().includes(words)),
     ).sort((a, b) => GHANA_LEVELS.indexOf(a.level as never) - GHANA_LEVELS.indexOf(b.level as never) || SUBJECTS.indexOf(a.subject) - SUBJECTS.indexOf(b.subject));
   }, [shown, subject, q]);
@@ -74,9 +74,9 @@ function Library() {
         ))}
       </div>
       <div className="mb-5 flex gap-2 overflow-x-auto pb-1">
-        {['All', ...SUBJECTS].map((sub) => (
+        {['All', 'Stories', ...SUBJECTS].map((sub) => (
           <button key={sub} className={chip(subject === sub)} onClick={() => setSubject(sub)}>
-            {sub === 'All' ? 'All subjects' : sub}
+            {sub === 'All' ? 'All subjects' : sub === 'Stories' ? '📖 Stories' : sub}
           </button>
         ))}
       </div>
@@ -100,7 +100,10 @@ function LessonCard({ l, done, stars }: { l: Lesson; done: boolean; stars: numbe
       <div className="absolute -right-4 -bottom-6 text-[110px] opacity-25 transition group-hover:scale-110 group-hover:opacity-40">{l.emoji}</div>
       <div className="flex items-start justify-between">
         <span className="text-5xl">{l.emoji}</span>
-        <span className="rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-ink">{l.level}</span>
+        <span className="flex gap-1">
+          {l.story ? <span className="rounded-full bg-plum px-3 py-1 text-xs font-bold text-white">📖 Story</span> : null}
+          <span className="rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-ink">{l.level}</span>
+        </span>
       </div>
       <div className="mt-3 font-display text-2xl leading-tight font-extrabold">{l.title}</div>
       <div className="mt-auto flex items-center justify-between pt-4">

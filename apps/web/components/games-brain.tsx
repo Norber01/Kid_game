@@ -25,6 +25,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { type GameSession, TimerBar, useRound } from '@/components/games-more';
 import { Button } from '@/components/ui';
+import { play } from '@/lib/fun';
 
 // ---------------------------------------------------------------- choices
 
@@ -56,6 +57,7 @@ function ChoiceGame({
     moves.current.push({ i, pick: o, t: now() });
     setPicked(o);
     const right = o === p.answer;
+    play(right ? 'right' : 'wrong');
     setStreak(right ? streak + 1 : 0);
     if (right) setScore(score + 10 + Math.min(streak + 1, 5) * 2);
     setTimeout(

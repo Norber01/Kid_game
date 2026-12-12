@@ -1,4 +1,4 @@
-import type { AccountKind, Billing, Role } from '@funpath/shared';
+import type { AccountKind, Billing, PetState, Role, TeamGoal } from '@funpath/shared';
 import type { ChallengeConfig, Decision, VentureState, VentureScore } from '@funpath/sim';
 
 export interface UserDoc {
@@ -81,6 +81,8 @@ export interface ClassDoc {
   archived: boolean;
   createdAt: number;
   emoji: string;
+  /** The whole class's shared XP goal (kept by functions). */
+  team?: TeamGoal;
 }
 
 export interface EnrolmentDoc {
@@ -139,6 +141,12 @@ export interface ProgressDoc {
   badges: string[];
   streak: { days: number; lastDay: string };
   xpToday: { day: string; bySource: Record<string, number> };
+  /** The learner's pet (set with setPet; it grows with XP). */
+  pet?: PetState;
+  /** Daily challenge: the last day done and how many in all. */
+  daily?: { lastDay: string; count: number; lastScore: number };
+  /** Sticker book, filled by the prize wheel. */
+  stickers?: string[];
   updatedAt: number;
 }
 
