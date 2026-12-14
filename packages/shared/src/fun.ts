@@ -177,9 +177,11 @@ export const ZONE_SIZE = 3;
 
 /** Lessons in zones of three, with a treasure chest at the end of each. */
 export function mapZones(lessons: Lesson[]): { zone: (typeof MAP_ZONES)[number]; lessons: Lesson[]; start: number }[] {
+  // Long paths get bigger zones, so the journey still ends at the Mountain.
+  const size = Math.max(ZONE_SIZE, Math.ceil(lessons.length / MAP_ZONES.length));
   const out = [];
-  for (let i = 0; i < lessons.length; i += ZONE_SIZE)
-    out.push({ zone: MAP_ZONES[(i / ZONE_SIZE) % MAP_ZONES.length]!, lessons: lessons.slice(i, i + ZONE_SIZE), start: i });
+  for (let i = 0; i < lessons.length; i += size)
+    out.push({ zone: MAP_ZONES[(i / size) % MAP_ZONES.length]!, lessons: lessons.slice(i, i + size), start: i });
   return out;
 }
 

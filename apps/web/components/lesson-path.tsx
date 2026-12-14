@@ -21,6 +21,9 @@ const SUBJECT_TONE: Record<string, string> = {
   ICT: 'bg-plum-soft',
   Business: 'bg-sun-soft',
   'Creative Arts': 'bg-white',
+  'Our World Our People': 'bg-leaf-soft',
+  History: 'bg-sun-soft',
+  RME: 'bg-plum-soft',
 };
 
 export function LessonPathPage() {

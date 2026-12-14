@@ -18,6 +18,9 @@ const SUBJECT_STYLE: Record<string, string> = {
   ICT: 'bg-gradient-to-br from-ink to-plum text-white',
   Business: 'bg-gradient-to-br from-orange to-tomato text-white',
   'Creative Arts': 'bg-gradient-to-br from-plum to-tomato text-white',
+  'Our World Our People': 'bg-gradient-to-br from-teal to-leaf text-white',
+  History: 'bg-gradient-to-br from-sun to-tomato text-ink',
+  RME: 'bg-gradient-to-br from-sky to-plum text-white',
 };
 
 const levels = GHANA_LEVELS.filter((l) => CATALOG_LESSONS.some((x) => x.level === l));

@@ -139,6 +139,13 @@ describe('catalog content', () => {
       for (const sub of need) expect(subjects.has(sub as never), `${lv} ${sub}`).toBe(true);
     }
   });
+  it('gives P4–P6 curriculum lessons in Our World Our People, History and RME', () => {
+    for (const lv of ['P4', 'P5', 'P6']) {
+      const subjects = new Set(CATALOG_LESSONS.filter((l) => l.level === lv).map((l) => l.subject));
+      for (const sub of ['Our World Our People', 'History', 'RME']) expect(subjects.has(sub as never), `${lv} ${sub}`).toBe(true);
+      expect(CATALOG_LESSONS.filter((l) => l.level === lv).length, lv).toBeGreaterThanOrEqual(15);
+    }
+  });
   it('every quiz is answerable: grading its own keys scores 100%', () => {
     for (const { quiz, keys } of CATALOG_QUIZZES) {
       const answers = Object.fromEntries(quiz.questions.map((q) => [q.id, keys[q.id]!.answer]));
@@ -199,6 +206,9 @@ describe('lessons in stages', () => {
     expect(p4.main.length + p4.extra.length).toBeGreaterThanOrEqual(6);
     expect(lessonPath('SHS1').main.length).toBeGreaterThanOrEqual(6);
     expect(lessonPath('Adult').extra.length).toBeGreaterThan(0);
+    // Subjects take turns: the first lessons of a long path are all different subjects.
+    const first = lessonPath('P5').main.slice(0, 6).map((l) => l.subject);
+    expect(new Set(first).size).toBe(6);
     expect(lessonGameStars(9, 10)).toBe(3);
     expect(lessonGameStars(6, 10)).toBe(2);
     expect(lessonGameStars(1, 10)).toBe(1);

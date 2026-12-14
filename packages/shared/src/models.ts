@@ -11,7 +11,7 @@ export const GHANA_LEVELS = [
   'Adult',
 ] as const;
 
-export const SUBJECTS = ['Maths', 'English', 'Science', 'ICT', 'Business', 'Creative Arts'] as const;
+export const SUBJECTS = ['Maths', 'English', 'Science', 'ICT', 'Business', 'Creative Arts', 'Our World Our People', 'History', 'RME'] as const;
 export type Subject = (typeof SUBJECTS)[number];
 
 export type AgeBand = 'under13' | '13to17' | 'adult';
