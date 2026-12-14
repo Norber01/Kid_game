@@ -5,7 +5,7 @@
  */
 import { createRng, shuffle } from '@funpath/sim';
 import { CATALOG_LESSONS } from './content';
-import { GHANA_LEVELS, type Lesson, type LessonBlock } from './models';
+import { GHANA_LEVELS, SUBJECTS, type Lesson, type LessonBlock } from './models';
 
 export type ReadBlock = Extract<LessonBlock, { type: 'heading' | 'text' | 'image' | 'video' | 'tip' }>;
 export type ActivityBlock = Exclude<LessonBlock, ReadBlock>;
@@ -125,14 +125,19 @@ const levelIndex = (l: string) => {
 /**
  * The lesson path for a class level: that level's lessons first, then (so a
  * class is never left with only one or two) the nearest levels, closest first.
- * Within a level, Maths, English, Science, ICT, Business, Creative Arts.
+ * Within a level, subjects take turns in the order of SUBJECTS.
  */
 export function lessonPath(level: string | undefined, min = 6, lessons: Lesson[] = CATALOG_LESSONS): { main: Lesson[]; extra: Lesson[] } {
-  const subjectOrder = ['Maths', 'English', 'Science', 'ICT', 'Business', 'Creative Arts'];
-  const bySubject = (a: Lesson, b: Lesson) => subjectOrder.indexOf(a.subject) - subjectOrder.indexOf(b.subject);
+  const bySubject = (a: Lesson, b: Lesson) => SUBJECTS.indexOf(a.subject) - SUBJECTS.indexOf(b.subject);
   if (!level) return { main: [...lessons].sort((a, b) => levelIndex(a.level) - levelIndex(b.level) || bySubject(a, b)), extra: [] };
   const target = levelIndex(level);
-  const main = lessons.filter((l) => l.level === level).sort(bySubject);
+  // Take subjects in turn (a Maths, an English, a Science…, then the next
+  // Maths), so a class with many lessons gets a mixed path.
+  const own = lessons.filter((l) => l.level === level);
+  const turn = new Map<string, number>();
+  const count: Record<string, number> = {};
+  for (const l of own) turn.set(l.id, (count[l.subject] = (count[l.subject] ?? 0) + 1));
+  const main = own.sort((a, b) => turn.get(a.id)! - turn.get(b.id)! || bySubject(a, b));
   const rest = lessons
     .filter((l) => l.level !== level)
     .sort((a, b) => Math.abs(levelIndex(a.level) - target) - Math.abs(levelIndex(b.level) - target) || levelIndex(a.level) - levelIndex(b.level) || bySubject(a, b));
