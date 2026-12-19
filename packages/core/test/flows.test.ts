@@ -346,6 +346,28 @@ describe('M7: projects reach the gallery only after approval', () => {
     await expectCode(save(['data:image/svg+xml;base64,PHN2Zz4=']), 'invalid-argument');
     await expectCode(save(['data:image/jpeg;base64,' + 'A'.repeat(70_000)]), 'invalid-argument');
   });
+  it('lets a teacher remove one photo from a page and from its gallery copy', async () => {
+    const t = await setupOrg();
+    const kofi = t.learners[0]!;
+    const photo = 'data:image/jpeg;base64,' + 'A'.repeat(1000);
+    const data = { version: 1, theme: 'sunset', sections: [{ type: 'image', emoji: '🦒', caption: 'A', photo }, { type: 'image', emoji: '🐘', caption: 'B', photo }] };
+    const p = await t.call(kofi, 'saveProject', { orgId: t.orgId, classId: t.cls.classId, type: 'website', title: 'My page', data });
+    await t.call(kofi, 'submitProject', { orgId: t.orgId, projectId: p.projectId });
+    await t.call(t.teacher, 'reviewProject', { orgId: t.orgId, projectId: p.projectId, approve: true });
+    await expectCode(t.call(kofi, 'removeProjectPhoto', { orgId: t.orgId, projectId: p.projectId, section: 0 }), 'permission-denied');
+    await t.call(t.teacher, 'removeProjectPhoto', { orgId: t.orgId, projectId: p.projectId, section: 0 });
+    type Site = { sections: { photo?: string; caption: string }[] };
+    const doc = await t.store.get<{ data: Site; feedback: string; status: string }>(`orgs/${t.orgId}/projects/${p.projectId}`);
+    expect(doc!.data.sections[0]!.photo).toBeUndefined();
+    expect(doc!.data.sections[0]!.caption).toBe('A');
+    expect(doc!.data.sections[1]!.photo).toBe(photo);
+    expect(doc!.feedback).toMatch(/removed a photo/);
+    expect(doc!.status).toBe('approved');
+    const g = await t.store.get<{ data: Site }>(`gallery/${t.orgId}_${p.projectId}`);
+    expect(g!.data.sections[0]!.photo).toBeUndefined();
+    expect(g!.data.sections[1]!.photo).toBe(photo);
+    await expectCode(t.call(t.teacher, 'removeProjectPhoto', { orgId: t.orgId, projectId: p.projectId, section: 0 }), 'not-found');
+  });
   it('publishes a pseudonym, never the name', async () => {
     const t = await setupOrg();
     const kofi = t.learners[0]!;

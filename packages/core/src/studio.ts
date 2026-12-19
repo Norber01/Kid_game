@@ -101,6 +101,37 @@ export async function reviewProject(ctx: Ctx, input: unknown) {
   return { ok: true };
 }
 
+/**
+ * Staff take one photo off a learner's web page (and off its gallery copy)
+ * without rejecting the whole page. The learner is told why.
+ */
+export async function removeProjectPhoto(ctx: Ctx, input: unknown) {
+  const data = parse(z.object({ orgId: z.string(), projectId: z.string(), section: z.number().int().min(0).max(50) }), input);
+  const path = paths.project(data.orgId, data.projectId);
+  const p = await ctx.store.get<ProjectDoc>(path);
+  if (!p || !p.classId || p.type !== 'website') throw new CoreError('not-found', 'Project not found.');
+  await requireClassStaff(ctx, data.orgId, p.classId);
+  const strip = (site: unknown) => {
+    const sections = (site as { sections?: unknown[] } | null)?.sections;
+    const s = Array.isArray(sections) ? (sections[data.section] as { photo?: unknown } | undefined) : undefined;
+    if (!s || typeof s !== 'object' || !('photo' in s)) return null;
+    const { photo: _gone, ...rest } = s;
+    return { ...(site as object), sections: sections!.map((x, i) => (i === data.section ? rest : x)) };
+  };
+  const site = strip(p.data);
+  if (!site) throw new CoreError('not-found', 'That photo is already gone.');
+  const note = 'Your teacher removed a photo from your page to keep you safe.';
+  await ctx.store.set(path, { ...p, data: site, feedback: p.feedback ? `${p.feedback}\n${note}` : note, updatedAt: ctx.now });
+  const gPath = paths.gallery(`${data.orgId}_${data.projectId}`);
+  const g = await ctx.store.get<GalleryDoc>(gPath);
+  if (g) {
+    const gSite = strip(g.data);
+    if (gSite) await ctx.store.set(gPath, { ...g, data: gSite });
+  }
+  await audit(ctx, data.orgId, 'project.photoRemoved', path);
+  return { ok: true };
+}
+
 export async function react(ctx: Ctx, input: unknown) {
   const data = parse(z.object({ orgId: z.string(), itemId: z.string(), emoji: z.enum(REACTIONS) }), input);
   const me = requireMember(ctx, data.orgId);

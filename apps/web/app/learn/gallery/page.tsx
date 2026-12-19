@@ -67,7 +67,11 @@ function Gallery() {
                   )
                 ) : (
                   <div className="max-h-80 overflow-y-auto rounded-[22px]">
-                    <SitePreview site={data} compact />
+                    <SitePreview
+                      site={data}
+                      compact
+                      onRemovePhoto={staff ? (section) => act(() => backend!.call('removeProjectPhoto', { orgId, projectId: g.data.projectId, section }), 'Photo removed. The learner has been told.') : undefined}
+                    />
                   </div>
                 )}
               </div>

@@ -206,6 +206,7 @@ export const auditVentures = callable('auditVentures');
 export const saveProject = callable('saveProject');
 export const submitProject = callable('submitProject');
 export const reviewProject = callable('reviewProject');
+export const removeProjectPhoto = callable('removeProjectPhoto');
 export const react = callable('react');
 export const reportItem = callable('reportItem');
 export const hideItem = callable('hideItem');
