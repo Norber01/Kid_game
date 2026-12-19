@@ -766,10 +766,17 @@ function Projects({ c }: { c: Ctx }) {
     if (r) c.toast(approve ? '🎉 Approved and added to the gallery' : 'Sent back with your feedback');
   };
 
+  const removePhoto = async (id: string, section: number) => {
+    if (!backend) return;
+    setError(null);
+    const r = await attempt(() => backend.call('removeProjectPhoto', { orgId: c.orgId, projectId: id, section }), setError);
+    if (r) c.toast('🗑️ Photo removed. The learner has been told.');
+  };
+
   return (
     <div className="space-y-6">
       <p className="text-muted">
-        Projects reach the gallery only after you approve them. The gallery shows a fun nickname (like &ldquo;Swift Lion&rdquo;), never the learner&apos;s name. Check there is no
+        Projects reach the gallery only after you approve them. You can remove a single photo with its 🗑️ button. The gallery shows a fun nickname (like &ldquo;Swift Lion&rdquo;), never the learner&apos;s name. Check there is no
         personal information before you approve.
       </p>
       <ErrorNote error={error} />
@@ -778,7 +785,17 @@ function Projects({ c }: { c: Ctx }) {
         const data = p.data.data as { program?: unknown } & SiteData;
         return (
           <Card key={p.id} className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
-            <div>{p.data.type === 'game' ? <GamePreview program={data.program} /> : <SitePreview site={data} compact />}</div>
+            <div>
+              {p.data.type === 'game' ? (
+                <GamePreview program={data.program} />
+              ) : (
+                <SitePreview
+                  site={data}
+                  compact
+                  onRemovePhoto={c.viewOnly ? undefined : (section) => removePhoto(p.id, section)}
+                />
+              )}
+            </div>
             <div className="flex flex-col">
               <Pill tone="sky">{p.data.type === 'game' ? '🎮 Game' : '🌐 Website'} · waiting for you</Pill>
               <div className="mt-2 font-display text-2xl font-bold">{p.data.title}</div>

@@ -49,7 +49,8 @@ const NEW: Record<Section['type'], Section> = {
 
 const LIBRARY = ['🦒', '🐘', '🌍', '⚽', '🎨', '🎵', '🚀', '🌳', '🏖️', '🍲', '📚', '💡', '🐟', '🦋', '🏆', '🇬🇭'];
 
-export function SitePreview({ site, compact = false }: { site: SiteData; compact?: boolean }) {
+/** onRemovePhoto: staff only, puts a "Remove photo" button on each learner photo. */
+export function SitePreview({ site, compact = false, onRemovePhoto }: { site: SiteData; compact?: boolean; onRemovePhoto?: (section: number) => void }) {
   const t = THEMES[site.theme] ?? THEMES.sunset;
   return (
     <div className={`overflow-hidden rounded-[22px] border-2 border-ink ${compact ? 'p-3' : 'p-5'}`} style={{ background: t.bg }}>
@@ -95,6 +96,17 @@ export function SitePreview({ site, compact = false }: { site: SiteData; compact
                     <div className="text-7xl">{s.emoji}</div>
                   )}
                   <figcaption className="opacity-80">{s.caption}</figcaption>
+                  {onRemovePhoto && isSitePhoto(s.photo) ? (
+                    <button
+                      onClick={() => {
+                        if (window.confirm('Remove this photo from the page? The learner will be told.')) onRemovePhoto(i);
+                      }}
+                      className="mt-2 rounded-full border-2 border-ink bg-tomato px-3 py-1 text-sm font-bold text-white"
+                      data-testid="remove-photo"
+                    >
+                      🗑️ Remove photo
+                    </button>
+                  ) : null}
                 </figure>
               );
             case 'button':

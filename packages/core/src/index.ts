@@ -6,7 +6,7 @@ import { advanceRound, auditVentures, createBizChallenge, submitDecision } from 
 import { archiveClass, assignTeacher, createAssignment, createClass, enrolLearner, joinClass, postAnnouncement } from './classes';
 import { completeLesson, saveQuiz, startGame, startQuiz, submitGame, submitQuiz } from './learning';
 import { setPet, setTeamGoal, submitDaily } from './fun';
-import { hideItem, react, reportItem, reviewProject, saveProject, submitProject } from './studio';
+import { hideItem, react, removeProjectPhoto, reportItem, reviewProject, saveProject, submitProject } from './studio';
 import type { Ctx } from './store';
 
 export * from './store';
@@ -65,6 +65,7 @@ export const handlers = {
   saveProject: paid(saveProject),
   submitProject: paid(submitProject),
   reviewProject: paid(reviewProject),
+  removeProjectPhoto: paid(removeProjectPhoto),
   react: paid(react),
   reportItem: paid(reportItem),
   hideItem: paid(hideItem),
