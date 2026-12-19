@@ -334,6 +334,18 @@ describe('M6 done-when: Business World through the server', () => {
 });
 
 describe('M7: projects reach the gallery only after approval', () => {
+  it('lets a website hold up to 3 small gallery photos and nothing else', async () => {
+    const t = await setupOrg();
+    const kofi = t.learners[0]!;
+    const photo = 'data:image/jpeg;base64,' + 'A'.repeat(1000);
+    const page = (photos: unknown[]) => ({ version: 1, theme: 'sunset', sections: photos.map((p) => ({ type: 'image', emoji: '🦒', caption: 'Me', photo: p })) });
+    const save = (photos: unknown[]) => t.call(kofi, 'saveProject', { orgId: t.orgId, classId: t.cls.classId, type: 'website', title: 'My page', data: page(photos) });
+    await save([photo, photo, photo]);
+    await expectCode(save([photo, photo, photo, photo]), 'invalid-argument');
+    await expectCode(save(['https://example.com/tracker.png']), 'invalid-argument');
+    await expectCode(save(['data:image/svg+xml;base64,PHN2Zz4=']), 'invalid-argument');
+    await expectCode(save(['data:image/jpeg;base64,' + 'A'.repeat(70_000)]), 'invalid-argument');
+  });
   it('publishes a pseudonym, never the name', async () => {
     const t = await setupOrg();
     const kofi = t.learners[0]!;
