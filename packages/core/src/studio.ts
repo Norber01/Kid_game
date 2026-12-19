@@ -1,4 +1,4 @@
-import { paths } from '@funpath/shared';
+import { checkSitePhotos, paths } from '@funpath/shared';
 import { z } from 'zod';
 import { awardXp } from './learning';
 import { audit, newId, parse, pseudonymFor, requireClassStaff, requireMember } from './guards';
@@ -30,6 +30,10 @@ export async function saveProject(ctx: Ctx, input: unknown) {
   );
   const me = requireMember(ctx, data.orgId, ['student']);
   if (JSON.stringify(data.data ?? null).length > 200_000) throw new CoreError('invalid-argument', 'Project is too large.');
+  if (data.type === 'website') {
+    const bad = checkSitePhotos(data.data);
+    if (bad) throw new CoreError('invalid-argument', bad);
+  }
   const projectId = data.projectId ?? newId(ctx, 'p_');
   const path = paths.project(data.orgId, projectId);
   const existing = await ctx.store.get<ProjectDoc>(path);

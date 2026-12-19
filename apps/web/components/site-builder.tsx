@@ -4,13 +4,16 @@
  * Website builder: a page is a list of sections saved as JSON and rendered by
  * FuNPath itself, so beginners never write raw HTML and nothing is hosted elsewhere.
  */
+import { useRef, useState } from 'react';
+import { MAX_SITE_PHOTOS, MAX_SITE_PHOTO_CHARS, isSitePhoto } from '@funpath/shared';
 import { Button, inputCls } from './ui';
 
 export type Section =
   | { type: 'hero'; heading: string; text: string; emoji: string }
   | { type: 'text'; heading: string; text: string }
   | { type: 'list'; heading: string; items: string[] }
-  | { type: 'image'; emoji: string; caption: string }
+  /** photo: the learner's own picture, shrunk in the browser to a small JPEG data URL. */
+  | { type: 'image'; emoji: string; caption: string; photo?: string }
   | { type: 'button'; text: string };
 
 export interface SiteData {
@@ -40,7 +43,7 @@ const NEW: Record<Section['type'], Section> = {
   hero: { type: 'hero', heading: 'Big title', text: 'A short line under it', emoji: '🌟' },
   text: { type: 'text', heading: 'A heading', text: 'Write a paragraph here.' },
   list: { type: 'list', heading: 'A list', items: ['First thing', 'Second thing'] },
-  image: { type: 'image', emoji: '🦒', caption: 'A picture from the library' },
+  image: { type: 'image', emoji: '🦒', caption: 'My picture' },
   button: { type: 'button', text: 'Click me!' },
 };
 
@@ -85,7 +88,12 @@ export function SitePreview({ site, compact = false }: { site: SiteData; compact
             case 'image':
               return (
                 <figure key={i} className="rounded-2xl p-4 text-center" style={card}>
-                  <div className="text-7xl">{s.emoji}</div>
+                  {isSitePhoto(s.photo) ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={s.photo} alt={s.caption} className="mx-auto max-h-72 rounded-xl object-contain" data-testid="site-photo" />
+                  ) : (
+                    <div className="text-7xl">{s.emoji}</div>
+                  )}
                   <figcaption className="opacity-80">{s.caption}</figcaption>
                 </figure>
               );
@@ -136,10 +144,17 @@ export function SiteEditor({ site, onChange }: { site: SiteData; onChange: (s: S
             {'heading' in s ? <input className={inputCls} value={s.heading} maxLength={60} onChange={(e) => update(i, { heading: e.target.value })} /> : null}
             {'text' in s ? <textarea className={inputCls} rows={s.type === 'text' ? 3 : 1} maxLength={400} value={s.text} onChange={(e) => update(i, { text: e.target.value })} /> : null}
             {s.type === 'list' ? <textarea className={inputCls} rows={3} value={s.items.join('\n')} onChange={(e) => update(i, { items: e.target.value.split('\n').slice(0, 8) })} /> : null}
+            {s.type === 'image' ? (
+              <PhotoPicker
+                photo={s.photo}
+                full={!s.photo && site.sections.filter((x) => x.type === 'image' && x.photo).length >= MAX_SITE_PHOTOS}
+                onPick={(photo) => update(i, { photo } as Partial<Section>)}
+              />
+            ) : null}
             {'emoji' in s ? (
               <div className="flex flex-wrap gap-1">
                 {LIBRARY.map((e) => (
-                  <button key={e} onClick={() => update(i, { emoji: e })} className={`h-9 w-9 rounded-lg text-xl ${s.emoji === e ? 'bg-sun' : 'bg-paper'}`}>
+                  <button key={e} onClick={() => update(i, ('photo' in s ? { emoji: e, photo: undefined } : { emoji: e }) as Partial<Section>)} className={`h-9 w-9 rounded-lg text-xl ${s.emoji === e && !('photo' in s && s.photo) ? 'bg-sun' : 'bg-paper'}`}>
                     {e}
                   </button>
                 ))}
@@ -156,7 +171,80 @@ export function SiteEditor({ site, onChange }: { site: SiteData; onChange: (s: S
           </Button>
         ))}
       </div>
-      <p className="text-xs text-muted">🛡️ Pictures come from the safe FuNPath library. Never write your full name, school or phone number.</p>
+      <p className="text-xs text-muted">🛡️ Pick a picture from the FuNPath library or your own gallery. Your teacher checks your page before anyone else sees it. Never show your face, home or school, and never write your full name or phone number.</p>
+    </div>
+  );
+}
+
+/** Shrinks a photo to a small JPEG. Redrawing it also drops hidden data such as the GPS location. */
+async function shrinkPhoto(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, fail) => {
+      const im = new Image();
+      im.onload = () => ok(im);
+      im.onerror = () => fail(new Error('That file is not a picture we can open.'));
+      im.src = url;
+    });
+    for (const [side, quality] of [[640, 0.75], [480, 0.7], [400, 0.6], [320, 0.55], [240, 0.5]] as const) {
+      const scale = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const g = canvas.getContext('2d')!;
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, canvas.width, canvas.height);
+      g.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const out = canvas.toDataURL('image/jpeg', quality);
+      if (out.length <= MAX_SITE_PHOTO_CHARS) return out;
+    }
+    throw new Error('That picture is too big. Try another one.');
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function PhotoPicker({ photo, full, onPick }: { photo?: string; full: boolean; onPick: (photo: string | undefined) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        data-testid="photo-input"
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (!file) return;
+          setErr('');
+          setBusy(true);
+          try {
+            onPick(await shrinkPhoto(file));
+          } catch (x) {
+            setErr((x as Error).message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
+      <Button size="sm" tone="sun" disabled={busy || full} onClick={() => input.current?.click()} data-testid="photo-pick">
+        {busy ? 'Shrinking…' : photo ? '🖼️ Change my photo' : '🖼️ From my gallery'}
+      </Button>
+      {photo ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={photo} alt="" className="h-12 w-12 rounded-lg border-2 border-ink/15 object-cover" />
+          <button className="text-sm font-bold text-tomato underline" onClick={() => onPick(undefined)} data-testid="photo-remove">
+            Remove photo
+          </button>
+        </>
+      ) : null}
+      {full ? <span className="text-xs text-muted">Up to {MAX_SITE_PHOTOS} photos per page.</span> : null}
+      {err ? <span className="text-sm font-bold text-tomato">{err}</span> : null}
     </div>
   );
 }
@@ -178,7 +266,7 @@ export function siteToCode(site: SiteData): { html: string; css: string } {
         case 'list':
           return `<section class="card">\n  <h2>${esc(s.heading)}</h2>\n  <ul>\n${s.items.map((i) => `    <li>${esc(i)}</li>`).join('\n')}\n  </ul>\n</section>`;
         case 'image':
-          return `<figure class="card">\n  <div class="big">${s.emoji}</div>\n  <figcaption>${esc(s.caption)}</figcaption>\n</figure>`;
+          return `<figure class="card">\n  ${isSitePhoto(s.photo) ? `<img src="my-photo.jpg" alt="${esc(s.caption)}">` : `<div class="big">${s.emoji}</div>`}\n  <figcaption>${esc(s.caption)}</figcaption>\n</figure>`;
         case 'button':
           return `<button>${esc(s.text)}</button>`;
       }
